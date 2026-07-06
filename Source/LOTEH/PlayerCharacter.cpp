@@ -35,9 +35,6 @@ void APlayerCharacter::BeginPlay()
 			if (IMC)
 				Subsystem->AddMappingContext(IMC, 0);
 		}
-
-		PController->PlayerCameraManager->ViewPitchMin = -40.f;
-		PController->PlayerCameraManager->ViewPitchMax = 40.f;
 	}
 }
 
