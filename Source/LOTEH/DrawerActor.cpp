@@ -22,12 +22,17 @@ void ADrawerActor::BeginPlay()
 	
 }
 
-void ADrawerActor::Interact()
+void ADrawerActor::Interact_Implementation()
 {
 	if (IsOpen)
+	{
 		CloseDrawer();
+	}
 	else
+	{
 		OpenDrawer();
+		UE_LOG(LogTemp, Warning, TEXT("Drawer Open"));
+	}
 }
 
 void ADrawerActor::OpenDrawer()
@@ -55,4 +60,12 @@ void ADrawerActor::CloseDrawer()
 bool ADrawerActor::isDrawerOpen() const
 {
 	return IsOpen;
+}
+
+FText ADrawerActor::GetInteractionText_Implementation() const
+{
+	if(!IsOpen)
+		return FText::FromString("Press E to Open Drawer");
+	else
+		return FText::FromString("Press Esc to Close Drawer");
 }

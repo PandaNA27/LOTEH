@@ -1,0 +1,40 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+#include "InteractableInterface.h"
+#include "GrinderActor.generated.h"
+
+class UCraftingComponent;
+
+UCLASS()
+class LOTEH_API AGrinderActor : public AActor, public IInteractableInterface
+{
+	GENERATED_BODY()
+	
+public:
+	AGrinderActor();
+
+protected:
+	virtual void BeginPlay() override;
+
+private:
+	UPROPERTY(VisibleAnywhere)
+	UStaticMeshComponent* Handle;
+
+	bool isDragging = false; //is player currently dragging the handle?
+
+	float StartMouseYPos;
+
+	UPROPERTY()
+	UCraftingComponent* Crafting;
+
+public:
+	void Interact_Implementation() override;
+	FText GetInteractionText_Implementation() const override;
+	virtual void StartInteraction_Implementation() override;
+	virtual void StopInteraction_Implementation() override;
+	virtual void UpdateInteraction_Implementation(float MouseDelta) override;
+};

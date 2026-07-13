@@ -2,6 +2,7 @@
 
 
 #include "CraftingComponent.h"
+#include "GrindingState.h"
 
 UCraftingComponent::UCraftingComponent()
 {
@@ -48,4 +49,17 @@ void UCraftingComponent::ChangeStage(ECraftingStage NewStage)
 ECraftingStage UCraftingComponent::GetCurrentStage() const
 {
 	return CurrentStage;
+}
+
+void UCraftingComponent::StartGrinding()
+{
+	ChangeStage(ECraftingStage::Grinding);
+}
+
+void UCraftingComponent::AddGrindingProgress(float Amount)
+{
+	if (GrindingState)
+	{
+		GrindingState->AddGrindingProgress(Amount);
+	}
 }

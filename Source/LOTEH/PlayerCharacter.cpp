@@ -56,10 +56,21 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 	{
 		if (IA_Move)
 			EIC->BindAction(IA_Move, ETriggerEvent::Triggered, this, &APlayerCharacter::Move);
+		
 		if(IA_Look)
 			EIC->BindAction(IA_Look, ETriggerEvent::Triggered, this, &APlayerCharacter::Look);
+		
 		if (IA_Interact)
 			EIC->BindAction(IA_Interact,ETriggerEvent::Started, this,&APlayerCharacter::Interact);
+		
+		if (IA_LeftMouse)
+		{
+			EIC->BindAction(IA_LeftMouse, ETriggerEvent::Started, this, &APlayerCharacter::LeftMousePressed);
+			EIC->BindAction(IA_LeftMouse, ETriggerEvent::Completed, this, &APlayerCharacter::LeftMouseReleased);
+		}
+		
+		if (IA_MouseY)
+			EIC->BindAction(IA_MouseY, ETriggerEvent::Triggered, this, &APlayerCharacter::MouseMove);
 	}
 }
 
@@ -93,6 +104,26 @@ void APlayerCharacter::Interact()
 {
 	if (PlayerInteraction)
 		PlayerInteraction->Interact();
+}
+
+void APlayerCharacter::LeftMousePressed()
+{
+	if (PlayerInteraction)
+		PlayerInteraction->LeftMousePressed();
+}
+
+void APlayerCharacter::LeftMouseReleased()
+{
+	if (PlayerInteraction)
+		PlayerInteraction->LeftMouseReleased();
+}
+
+void APlayerCharacter::MouseMove(const FInputActionValue& Value)
+{
+	float MouseY = Value.Get<float>();
+
+	if (PlayerInteraction)
+		PlayerInteraction->MouseMove(MouseY);
 }
 
 void APlayerCharacter::SetPlayerMode(EPlayerMode NewMode)

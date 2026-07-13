@@ -23,6 +23,9 @@ public:
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 	void Interact(); //Called by player when pressing 'E'
+	void LeftMousePressed();
+	void LeftMouseReleased();
+	void MouseMove(float MouseY);
 
 private:
 	void PerformLineTrace(); //Detect what object is infront of player

@@ -19,8 +19,22 @@ class LOTEH_API IInteractableInterface
 
 public:
 	//When player press 'E'
-	virtual void Interact() = 0;
+	UFUNCTION(BlueprintNativeEvent, BlueprintCallable)
+	void Interact();
 
 	//Show UI text
-	virtual FText GetInteractionText() const = 0;
+	UFUNCTION(BlueprintNativeEvent, BlueprintCallable)
+	FText GetInteractionText() const;
+
+	//Mouse press down
+	UFUNCTION(BlueprintNativeEvent, BlueprintCallable)
+	void StartInteraction();
+
+	//Mouse release
+	UFUNCTION(BlueprintNativeEvent, BlueprintCallable)
+	void StopInteraction();
+
+	//Mouse movement
+	UFUNCTION(BlueprintNativeEvent, BlueprintCallable)
+	void UpdateInteraction(float MouseDelta);
 };

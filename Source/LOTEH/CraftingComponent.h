@@ -17,6 +17,9 @@ enum class ECraftingStage : uint8
 	Completed
 };
 
+class UCraftingState;
+class UGrindingState;
+
 UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
 class LOTEH_API UCraftingComponent : public UActorComponent
 {
@@ -35,13 +38,24 @@ private:
 	UPROPERTY()
 	TArray<FName> CurrentIngredients;
 
+	UPROPERTY()
+	UCraftingState* CurrentState;
+
+	// Grinding State
+	UPROPERTY()
+	UGrindingState* GrindingState;
+
 public:	
 	UFUNCTION(BlueprintCallable)
 	void StartCrafting(TArray<FName> Ingredients);
 
-	UFUNCTION(BlueprintCallable)
 	void ChangeStage(ECraftingStage NewStage);
 
 	UFUNCTION(BlueprintCallable)
 	ECraftingStage GetCurrentStage() const;
+
+	UFUNCTION(BlueprintCallable)
+	void StartGrinding();
+
+	void AddGrindingProgress(float Amount);
 };

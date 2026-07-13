@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "InteractableInterface.h"
 #include "DrawerActor.generated.h"
 
 class UStaticMeshComponent;
@@ -13,7 +14,7 @@ class UItemData;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnDrawerOpened, ADrawerActor*, OpenedDrawer);
 
 UCLASS()
-class LOTEH_API ADrawerActor : public AActor
+class LOTEH_API ADrawerActor : public AActor, public IInteractableInterface
 {
 	GENERATED_BODY()
 	
@@ -22,15 +23,6 @@ public:
 
 protected:
 	virtual void BeginPlay() override;
-
-public:
-	virtual void Interact(); // Called by PlayerInteractionComponent
-	void OpenDrawer();
-	void CloseDrawer();
-	bool isDrawerOpen() const;
-
-	UPROPERTY(BlueprintAssignable, Category="Drawer")
-	FOnDrawerOpened OnDrawerOpened;
 
 private:
 	UPROPERTY(VisibleAnywhere)
@@ -44,4 +36,15 @@ private:
 
 	UPROPERTY(EditAnywhere, Category="Drawer")
 	bool IsOpen;
+
+public:
+	virtual void Interact_Implementation() override;
+	virtual FText GetInteractionText_Implementation() const override;
+
+	void OpenDrawer();
+	void CloseDrawer();
+	bool isDrawerOpen() const;
+
+	UPROPERTY(BlueprintAssignable, Category = "Drawer")
+	FOnDrawerOpened OnDrawerOpened;
 };

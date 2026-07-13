@@ -64,10 +64,19 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Input")
 	UInputAction* IA_Interact;
 
+	UPROPERTY(EditAnywhere, Category = "Input")
+	UInputAction* IA_LeftMouse;
+
+	UPROPERTY(EditAnywhere, Category = "Input")
+	UInputAction* IA_MouseY;
+
 	void Move(const FInputActionValue& Value);
 	void Look(const FInputActionValue& Value);
 	void Interact();
-		
+	
+	void LeftMousePressed();
+	void LeftMouseReleased();
+	void MouseMove(const FInputActionValue& Value);
 
 public:	
 	// Called every frame

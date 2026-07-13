@@ -49,6 +49,48 @@ void UPlayerInteractionComponent::Interact()
 	}
 }
 
+void UPlayerInteractionComponent::LeftMousePressed()
+{
+	if (!CurrentInteractActor)
+		return;
+
+	if (CurrentInteractActor->Implements<UInteractableInterface>())
+	{
+		IInteractableInterface* Interface =	Cast<IInteractableInterface>(CurrentInteractActor);
+
+		if (Interface)
+		{
+			Interface->StartInteraction();
+		}
+	}
+}
+
+void UPlayerInteractionComponent::LeftMouseReleased()
+{
+	if (!CurrentInteractActor)
+		return;
+
+	IInteractableInterface* Interface = Cast<IInteractableInterface>(CurrentInteractActor);
+
+	if (Interface)
+	{
+		Interface->StopInteraction();
+	}
+}
+
+void UPlayerInteractionComponent::MouseMove(float Delta)
+{
+	if (!CurrentInteractActor)
+		return;
+
+	IInteractableInterface* Interface =	Cast<IInteractableInterface>(CurrentInteractActor);
+
+	if (Interface)
+	{
+		Interface->UpdateInteraction(Delta);
+	}
+}
+
 void UPlayerInteractionComponent::PerformLineTrace()
 {
 	if (!PlayerCamera)
