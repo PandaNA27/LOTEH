@@ -22,10 +22,6 @@ public:
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable)
 	void Interact();
 
-	//Show UI text
-	UFUNCTION(BlueprintNativeEvent, BlueprintCallable)
-	FText GetInteractionText() const;
-
 	//Mouse press down
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable)
 	void StartInteraction();

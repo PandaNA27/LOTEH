@@ -12,6 +12,7 @@ class UStorageComponent;
 class UItemData;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnDrawerOpened, ADrawerActor*, OpenedDrawer);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnDrawerClosed, ADrawerActor*, ClosedDrawer);
 
 UCLASS()
 class LOTEH_API ADrawerActor : public AActor, public IInteractableInterface
@@ -39,12 +40,16 @@ private:
 
 public:
 	virtual void Interact_Implementation() override;
-	virtual FText GetInteractionText_Implementation() const override;
 
 	void OpenDrawer();
 	void CloseDrawer();
+
+	UFUNCTION(BlueprintCallable, Category = "Drawer")
 	bool isDrawerOpen() const;
 
 	UPROPERTY(BlueprintAssignable, Category = "Drawer")
 	FOnDrawerOpened OnDrawerOpened;
+
+	UPROPERTY(BlueprintAssignable, Category = "Drawer")
+	FOnDrawerClosed OnDrawerClosed;
 };

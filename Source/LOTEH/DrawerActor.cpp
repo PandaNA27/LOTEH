@@ -55,17 +55,10 @@ void ADrawerActor::CloseDrawer()
 	IsOpen = false;
 
 	//PlayCloseAnimation =====
+	OnDrawerClosed.Broadcast(this);
 }
 
 bool ADrawerActor::isDrawerOpen() const
 {
 	return IsOpen;
-}
-
-FText ADrawerActor::GetInteractionText_Implementation() const
-{
-	if(!IsOpen)
-		return FText::FromString("Press E to Open Drawer");
-	else
-		return FText::FromString("Press Esc to Close Drawer");
 }

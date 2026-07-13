@@ -34,12 +34,6 @@ void AGrinderActor::Interact_Implementation()
 {
 }
 
-FText AGrinderActor::GetInteractionText_Implementation() const
-{
-	return FText::FromString("Hold LMB to Grind");
-
-}
-
 void AGrinderActor::StartInteraction_Implementation()
 {
 	if (!Crafting)
