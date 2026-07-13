@@ -69,7 +69,7 @@ void AGrinderActor::UpdateInteraction_Implementation(float MouseDelta)
 	HandleOffset = FMath::Clamp(HandleOffset, -HandleMoveRange, HandleMoveRange);
 
 	FVector NewLocation = HandleBaseLocation;
-	NewLocation.Z += HandleOffset;
+	NewLocation.X += HandleOffset;
 	Handle->SetRelativeLocation(NewLocation);
 }
 

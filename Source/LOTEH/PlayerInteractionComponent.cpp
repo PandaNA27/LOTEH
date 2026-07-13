@@ -36,58 +36,36 @@ void UPlayerInteractionComponent::Interact()
 {
 	if (!CurrentInteractActor)
 		return;
-
 	if (CurrentInteractActor->Implements<UInteractableInterface>())
 	{
-
-		IInteractableInterface* Interface =	Cast<IInteractableInterface>(CurrentInteractActor);
-
-		if (Interface)
-		{
-			Interface->Interact();
-		}
+		IInteractableInterface::Execute_Interact(CurrentInteractActor);
 	}
 }
-
 void UPlayerInteractionComponent::LeftMousePressed()
 {
 	if (!CurrentInteractActor)
 		return;
-
 	if (CurrentInteractActor->Implements<UInteractableInterface>())
 	{
-		IInteractableInterface* Interface =	Cast<IInteractableInterface>(CurrentInteractActor);
-
-		if (Interface)
-		{
-			Interface->StartInteraction();
-		}
+		IInteractableInterface::Execute_StartInteraction(CurrentInteractActor);
 	}
 }
-
 void UPlayerInteractionComponent::LeftMouseReleased()
 {
 	if (!CurrentInteractActor)
 		return;
-
-	IInteractableInterface* Interface = Cast<IInteractableInterface>(CurrentInteractActor);
-
-	if (Interface)
+	if (CurrentInteractActor->Implements<UInteractableInterface>())
 	{
-		Interface->StopInteraction();
+		IInteractableInterface::Execute_StopInteraction(CurrentInteractActor);
 	}
 }
-
 void UPlayerInteractionComponent::MouseMove(float Delta)
 {
 	if (!CurrentInteractActor)
 		return;
-
-	IInteractableInterface* Interface =	Cast<IInteractableInterface>(CurrentInteractActor);
-
-	if (Interface)
+	if (CurrentInteractActor->Implements<UInteractableInterface>())
 	{
-		Interface->UpdateInteraction(Delta);
+		IInteractableInterface::Execute_UpdateInteraction(CurrentInteractActor, Delta);
 	}
 }
 

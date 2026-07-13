@@ -7,6 +7,7 @@
 #include "InteractableInterface.h"
 #include "GrinderActor.generated.h"
 
+class UStaticMeshComponent;
 class UCraftingComponent;
 
 UCLASS()
