@@ -28,11 +28,10 @@ APlayerCharacter::APlayerCharacter()
 	CraftingComponent = CreateDefaultSubobject<UCraftingComponent>(TEXT("Crafting Component"));
 }
 
-// Called when the game starts or when spawned
 void APlayerCharacter::BeginPlay()
 {
 	Super::BeginPlay();
-	
+
 	if (APlayerController* PController = Cast<APlayerController>(GetController()))
 	{
 		if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PController->GetLocalPlayer()))
@@ -121,7 +120,6 @@ void APlayerCharacter::LeftMouseReleased()
 void APlayerCharacter::MouseMove(const FInputActionValue& Value)
 {
 	float MouseY = Value.Get<float>();
-
 	if (PlayerInteraction)
 		PlayerInteraction->MouseMove(MouseY);
 }

@@ -14,6 +14,13 @@ enum class EItemEffect : uint8
 	Poison
 };
 
+UENUM(BlueprintType)
+enum class EItemRarity : uint8
+{
+	Common,
+	Rare,
+};
+
 UCLASS()
 class LOTEH_API UItemData : public UPrimaryDataAsset
 {
@@ -27,13 +34,10 @@ public:
 	FText DisplayName;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
-	int32 MaxStack = 99;
-
-	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	EItemEffect Effect;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
-	FName Rarity;
+	EItemRarity Rarity;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	int32 Price = 0;

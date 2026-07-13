@@ -22,6 +22,9 @@ protected:
 
 private:
 	UPROPERTY(VisibleAnywhere)
+	UStaticMeshComponent* Body;
+
+	UPROPERTY(VisibleAnywhere)
 	UStaticMeshComponent* Handle;
 
 	bool isDragging = false; //is player currently dragging the handle?
@@ -30,6 +33,12 @@ private:
 
 	UPROPERTY()
 	UCraftingComponent* Crafting;
+
+	FVector HandleBaseLocation;
+	float HandleOffset = 0.f;
+
+	UPROPERTY(EditAnywhere, Category = "Grinder")
+	float HandleMoveRange = 10.f;
 
 public:
 	void Interact_Implementation() override;

@@ -32,6 +32,12 @@ void UCraftingComponent::ChangeStage(ECraftingStage NewStage)
 	case ECraftingStage::None:
 		break;
 	case ECraftingStage::Grinding:
+		if (!GrindingState)
+		{
+			GrindingState = NewObject<UGrindingState>(this);
+			GrindingState->SetOwnerComponent(this);
+		}
+		GrindingState->EnterState();
 		break;
 	case ECraftingStage::Mixing:
 		break;

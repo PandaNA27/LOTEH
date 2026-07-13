@@ -27,6 +27,7 @@ void ADrawerActor::Interact_Implementation()
 	if (IsOpen)
 	{
 		CloseDrawer();
+		UE_LOG(LogTemp, Warning, TEXT("Drawer Closed"));
 	}
 	else
 	{
