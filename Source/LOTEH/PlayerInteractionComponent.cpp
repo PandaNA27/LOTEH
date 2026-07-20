@@ -92,6 +92,8 @@ void UPlayerInteractionComponent::PerformLineTrace()
 
 		if (HitActor)
 		{
+			//UE_LOG(LogTemp, Warning, TEXT("Hit Actor: %s, Implements Interface: %d"),*HitActor->GetName(), HitActor->Implements<UInteractableInterface>());
+
 			if (HitActor->Implements<UInteractableInterface>())
 			{
 				CurrentInteractActor = HitActor;

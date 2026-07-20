@@ -35,6 +35,8 @@ private:
 	UPROPERTY()
 	UCraftingComponent* Crafting;
 
+	bool isCrafting = false; //check if player enters crafting stage
+
 	FVector HandleBaseLocation;
 	float HandleOffset = 0.f;
 

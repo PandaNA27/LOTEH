@@ -13,6 +13,7 @@ class UItemData;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnDrawerOpened, ADrawerActor*, OpenedDrawer);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnDrawerClosed, ADrawerActor*, ClosedDrawer);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSecretMechanismTriggered, ADrawerActor*, TriggeredDrawer);
 
 UCLASS()
 class LOTEH_API ADrawerActor : public AActor, public IInteractableInterface
@@ -26,7 +27,7 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
-	UPROPERTY(VisibleAnywhere)
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Drawer", meta = (AllowPrivateAccess = "true"))
 	UStaticMeshComponent* DrawerMesh;
 
 	UPROPERTY(VisibleAnywhere)
@@ -38,6 +39,9 @@ private:
 	UPROPERTY(EditAnywhere, Category="Drawer")
 	bool IsOpen;
 
+	UPROPERTY(EditAnywhere, Category = "Drawer_Secret")
+	bool IsSecretMechanism = false;
+
 public:
 	virtual void Interact_Implementation() override;
 
@@ -45,11 +49,14 @@ public:
 	void CloseDrawer();
 
 	UFUNCTION(BlueprintCallable, Category = "Drawer")
-	bool isDrawerOpen() const;
+	bool IsDrawerOpen() const;
 
 	UPROPERTY(BlueprintAssignable, Category = "Drawer")
 	FOnDrawerOpened OnDrawerOpened;
 
 	UPROPERTY(BlueprintAssignable, Category = "Drawer")
 	FOnDrawerClosed OnDrawerClosed;
+
+	UPROPERTY(BlueprintAssignable, Category = "Drawer_Secret")
+	FOnSecretMechanismTriggered OnSecretMechanismTriggered;
 };

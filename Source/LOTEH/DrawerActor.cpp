@@ -19,11 +19,19 @@ ADrawerActor::ADrawerActor()
 void ADrawerActor::BeginPlay()
 {
 	Super::BeginPlay();
-	
 }
 
 void ADrawerActor::Interact_Implementation()
 {
+	UE_LOG(LogTemp, Warning, TEXT("Drawer Interact Called, IsOpen=%d"), IsOpen);
+
+	if (IsSecretMechanism)
+	{
+		OnSecretMechanismTriggered.Broadcast(this);
+		UE_LOG(LogTemp, Warning, TEXT("Secret Mechanism Triggered"));
+		return;
+	}
+
 	if (IsOpen)
 	{
 		CloseDrawer();
@@ -59,7 +67,7 @@ void ADrawerActor::CloseDrawer()
 	OnDrawerClosed.Broadcast(this);
 }
 
-bool ADrawerActor::isDrawerOpen() const
+bool ADrawerActor::IsDrawerOpen() const
 {
 	return IsOpen;
 }

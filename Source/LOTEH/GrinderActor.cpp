@@ -36,18 +36,29 @@ void AGrinderActor::BeginPlay()
 
 void AGrinderActor::Interact_Implementation()
 {
+	if (!Crafting)
+		return;
+
+	if (!isCrafting)
+	{
+		isCrafting = true;
+		Crafting->StartGrinding(); // Only enters crafting stage if player press 'E'
+		UE_LOG(LogTemp, Warning, TEXT("Entered Crafting Mode"));
+	}
+	else
+	{
+		isCrafting = false;
+		isDragging = false;
+		UE_LOG(LogTemp, Warning, TEXT("Exited Crafting Mode"));
+	}
 }
 
 void AGrinderActor::StartInteraction_Implementation()
 {
-	if (!Crafting)
-	{
-		UE_LOG(LogTemp, Warning, TEXT("StartInteraction: Crafting is NULL"));
+	if (!Crafting || !isCrafting)
 		return;
-	}
-	Crafting->StartGrinding();
+
 	isDragging = true;
-	UE_LOG(LogTemp, Warning, TEXT("StartInteraction: isDragging = true"));
 }
 
 void AGrinderActor::StopInteraction_Implementation()
@@ -57,7 +68,7 @@ void AGrinderActor::StopInteraction_Implementation()
 
 void AGrinderActor::UpdateInteraction_Implementation(float MouseDelta)
 {
-	if (!isDragging)
+	if (!isDragging || !Crafting)
 		return;
 
 	float GrindAmount =	FMath::Abs(MouseDelta);
