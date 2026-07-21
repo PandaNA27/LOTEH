@@ -1,0 +1,139 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+
+#include "PlayerCharacter.h"
+#include "EnhancedInputComponent.h"
+#include "EnhancedInputSubsystems.h"
+#include "InputMappingContext.h"
+#include "InputAction.h"
+#include "GameFramework/SpringArmComponent.h"
+#include "Camera/CameraComponent.h"
+#include "PlayerInteractionComponent.h"
+#include "PlayerInventoryComponent.h"
+#include "CraftingComponent.h"
+
+// Sets default values
+APlayerCharacter::APlayerCharacter()
+{
+	PrimaryActorTick.bCanEverTick = true;
+
+	Camera = CreateDefaultSubobject<UCameraComponent>(TEXT("Player Camera"));
+	Camera->SetupAttachment(RootComponent);
+	Camera->SetRelativeLocation(FVector(0, 0, 60));
+	Camera->bUsePawnControlRotation = true;	
+	bUseControllerRotationYaw = false; // Only rotate the cam
+
+	PlayerInteraction = CreateDefaultSubobject<UPlayerInteractionComponent>(TEXT("Interaction Component"));
+	PlayerInventory = CreateDefaultSubobject<UPlayerInventoryComponent>(TEXT("Inventory Component"));
+	CraftingComponent = CreateDefaultSubobject<UCraftingComponent>(TEXT("Crafting Component"));
+}
+
+void APlayerCharacter::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (APlayerController* PController = Cast<APlayerController>(GetController()))
+	{
+		if (UEnhancedInputLocalPlayerSubsystem* Subsystem = ULocalPlayer::GetSubsystem<UEnhancedInputLocalPlayerSubsystem>(PController->GetLocalPlayer()))
+		{
+			if (IMC)
+				Subsystem->AddMappingContext(IMC, 0);
+		}
+	}
+}
+
+void APlayerCharacter::Tick(float DeltaTime)
+{
+	Super::Tick(DeltaTime);
+}
+
+// Called to bind functionality to input
+void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputComponent)
+{
+	Super::SetupPlayerInputComponent(PlayerInputComponent);
+	if (UEnhancedInputComponent* EIC = Cast<UEnhancedInputComponent>(PlayerInputComponent))
+	{
+		if (IA_Move)
+			EIC->BindAction(IA_Move, ETriggerEvent::Triggered, this, &APlayerCharacter::Move);
+		
+		if(IA_Look)
+			EIC->BindAction(IA_Look, ETriggerEvent::Triggered, this, &APlayerCharacter::Look);
+		
+		if (IA_Interact)
+			EIC->BindAction(IA_Interact,ETriggerEvent::Started, this,&APlayerCharacter::Interact);
+		
+		if (IA_LeftMouse)
+		{
+			EIC->BindAction(IA_LeftMouse, ETriggerEvent::Started, this, &APlayerCharacter::LeftMousePressed);
+			EIC->BindAction(IA_LeftMouse, ETriggerEvent::Completed, this, &APlayerCharacter::LeftMouseReleased);
+		}
+		
+		if (IA_MouseY)
+			EIC->BindAction(IA_MouseY, ETriggerEvent::Triggered, this, &APlayerCharacter::MouseMove);
+	}
+}
+
+void APlayerCharacter::Move(const FInputActionValue& Value)
+{
+	if (!Controller)
+		return;
+
+	FVector2D movementVector = Value.Get<FVector2D>();
+	const FRotator rotation = Controller->GetControlRotation();
+	const FRotator yawRotation(0, rotation.Yaw, 0);
+
+	//Move towards camera face angle
+	AddMovementInput(FRotationMatrix(yawRotation).GetUnitAxis(EAxis::X), movementVector.Y);
+	AddMovementInput(FRotationMatrix(yawRotation).GetUnitAxis(EAxis::Y), movementVector.X);
+
+}
+
+void APlayerCharacter::Look(const FInputActionValue& Value)
+{
+	if (!Controller)
+		return;
+
+	FVector2D lookAxisVector = Value.Get<FVector2D>();
+
+	AddControllerYawInput(lookAxisVector.X);
+	AddControllerPitchInput(-lookAxisVector.Y);
+}
+
+void APlayerCharacter::Interact()
+{
+	if (PlayerInteraction)
+		PlayerInteraction->Interact();
+}
+
+void APlayerCharacter::LeftMousePressed()
+{
+	if (PlayerInteraction)
+		PlayerInteraction->LeftMousePressed();
+}
+
+void APlayerCharacter::LeftMouseReleased()
+{
+	if (PlayerInteraction)
+		PlayerInteraction->LeftMouseReleased();
+}
+
+void APlayerCharacter::MouseMove(const FInputActionValue& Value)
+{
+	float MouseY = Value.Get<float>();
+	if (PlayerInteraction)
+		PlayerInteraction->MouseMove(MouseY);
+}
+
+void APlayerCharacter::SetPlayerMode(EPlayerMode NewMode)
+{
+	if (CurrentMode == NewMode)
+		return;
+
+	CurrentMode = NewMode;
+}
+
+EPlayerMode APlayerCharacter::GetPlayerMode() const
+{
+	return CurrentMode;
+}
+

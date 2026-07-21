@@ -1,0 +1,94 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+#include "InputActionValue.h"
+#include "PlayerCharacter.generated.h"
+
+UENUM(BlueprintType)
+enum class EPlayerMode : uint8
+{
+	Default UMETA(DisplayName = "Default"),
+
+	DrawerSelection UMETA(DisplayName = "Drawer Selection"),
+
+	Crafting UMETA(DisplayName = "Crafting"),
+
+	Dialogue UMETA(DisplayName = "Dialogue"),
+
+	Pause UMETA(DisplayName = "Pause")
+};
+
+class UInputMappingContext;
+class UInputAction;
+class UCameraComponent;
+
+class UPlayerInteractionComponent;
+class UPlayerInventoryComponent;
+class UCraftingComponent;
+
+UCLASS()
+class LOTEH_API APlayerCharacter : public ACharacter
+{
+	GENERATED_BODY()
+
+public:
+	APlayerCharacter();
+
+protected:
+	virtual void BeginPlay() override;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Camera")
+	UCameraComponent* Camera;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	UPlayerInteractionComponent* PlayerInteraction;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	UPlayerInventoryComponent* PlayerInventory;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	UCraftingComponent* CraftingComponent;
+
+	UPROPERTY(EditAnywhere, Category = "Input")
+	UInputMappingContext* IMC;
+
+	UPROPERTY(EditAnywhere, Category = "Input")
+	UInputAction* IA_Move;
+
+	UPROPERTY(EditAnywhere, Category = "Input")
+	UInputAction* IA_Look;
+
+	UPROPERTY(EditAnywhere, Category = "Input")
+	UInputAction* IA_Interact;
+
+	UPROPERTY(EditAnywhere, Category = "Input")
+	UInputAction* IA_LeftMouse;
+
+	UPROPERTY(EditAnywhere, Category = "Input")
+	UInputAction* IA_MouseY;
+
+	void Move(const FInputActionValue& Value);
+	void Look(const FInputActionValue& Value);
+	void Interact();
+	
+	void LeftMousePressed();
+	void LeftMouseReleased();
+	void MouseMove(const FInputActionValue& Value);
+
+public:	
+	// Called every frame
+	virtual void Tick(float DeltaTime) override;
+
+	// Called to bind functionality to input
+	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
+
+	void SetPlayerMode(EPlayerMode NewMode);
+	EPlayerMode GetPlayerMode() const;
+
+private:
+	UPROPERTY(VisibleAnywhere)
+	EPlayerMode CurrentMode = EPlayerMode::Default;
+};
