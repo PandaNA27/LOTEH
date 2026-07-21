@@ -18,6 +18,9 @@ public:
 private:
 	float GrindProgress = 0.0f;
 
+	UPROPERTY(EditDefaultsOnly, Category = "Grinding")
+	float RequiredProgress = 100.f;
+
 public:
 	void AddGrindingProgress(float Amount);
 	bool IsFinished() const;

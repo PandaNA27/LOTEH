@@ -21,18 +21,18 @@ void UGrindingState::UpdateState(float DeltaTime)
 void UGrindingState::AddGrindingProgress(float Amount)
 {
 	GrindProgress += Amount;
+	GrindProgress = FMath::Clamp(GrindProgress, 0.f, RequiredProgress);
+	UE_LOG(LogTemp, Warning, TEXT("Grinding: %.2f / %.2f"), GrindProgress, RequiredProgress);
 
-	if (GrindProgress > 100.f)
+	if (IsFinished())
 	{
-		GrindProgress = 100.f;
+		FinishState();
 	}
-
-	UE_LOG(LogTemp,	Warning, TEXT("Grinding %f"), GrindProgress);
 }
 
 
 
 bool UGrindingState::IsFinished() const
 {
-	return GrindProgress >= 100.f;
+	return GrindProgress >= RequiredProgress;
 }

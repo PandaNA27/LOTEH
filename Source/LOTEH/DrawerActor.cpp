@@ -25,12 +25,11 @@ void ADrawerActor::Interact_Implementation()
 {
 	UE_LOG(LogTemp, Warning, TEXT("Drawer Interact Called, IsOpen=%d"), IsOpen);
 
-	if (IsSecretMechanism)
-	{
-		OnSecretMechanismTriggered.Broadcast(this);
-		UE_LOG(LogTemp, Warning, TEXT("Secret Mechanism Triggered"));
+	if (!IsSecretMechanism)
 		return;
-	}
+
+	OnSecretMechanismTriggered.Broadcast(this);
+	UE_LOG(LogTemp, Warning, TEXT("Secret Mechanism Triggered"));
 
 	if (IsOpen)
 	{

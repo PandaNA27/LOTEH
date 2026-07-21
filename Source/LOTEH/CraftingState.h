@@ -17,10 +17,13 @@ public:
 	virtual void EnterState();
 	virtual void ExitState();
 	virtual void UpdateState(float DeltaTime);
+	virtual bool IsFinished() const;
 
 protected:
 	UPROPERTY()
 	UCraftingComponent* CraftingOwner;
+
+	void FinishState();
 
 public:
 	void SetOwnerComponent(UCraftingComponent* Owner);
