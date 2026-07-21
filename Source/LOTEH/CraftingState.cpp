@@ -18,7 +18,14 @@ void UCraftingState::UpdateState(float DeltaTime)
 {
 }
 
+bool UCraftingState::IsFinished() const
+{
+	return false;
+}
 
+void UCraftingState::FinishState()
+{
+}
 
 void UCraftingState::SetOwnerComponent(UCraftingComponent* Owner)
 {
