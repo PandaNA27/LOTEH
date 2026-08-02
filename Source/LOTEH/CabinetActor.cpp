@@ -32,6 +32,11 @@ TArray<ADrawerActor*> ACabinetActor::GetDrawers() const
 
 void ACabinetActor::Interact_Implementation()
 {
+	ToggleCabinet();
+}
+
+void ACabinetActor::ToggleCabinet()
+{
 	IsCabinetOpen = !IsCabinetOpen;
 
 	for (ADrawerActor* Drawer : Drawers)
@@ -46,4 +51,9 @@ void ACabinetActor::Interact_Implementation()
 	}
 
 	UE_LOG(LogTemp, Warning, TEXT("Cabinet Interact: bIsCabinetOpen=%d, Drawer Count=%d"), IsCabinetOpen, Drawers.Num());
+}
+
+bool ACabinetActor::IsOpen() const
+{
+	return IsCabinetOpen;
 }

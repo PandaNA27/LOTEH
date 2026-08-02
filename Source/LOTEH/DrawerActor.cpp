@@ -70,3 +70,8 @@ bool ADrawerActor::IsDrawerOpen() const
 {
 	return IsOpen;
 }
+
+UStorageComponent* ADrawerActor::GetStorageComponent() const
+{
+	return Storage;
+}
