@@ -116,7 +116,7 @@ void UPlayerInteractionComponent::PerformLineTrace()
 		}
 	}
 
-	DrawDebugLine(GetWorld(), start, end, hitObject ? FColor::Green : FColor::Red, false, 0.0f, 0, 1.0f);
+	//DrawDebugLine(GetWorld(), start, end, hitObject ? FColor::Green : FColor::Red, false, 0.0f, 0, 1.0f);
 
 }
 
