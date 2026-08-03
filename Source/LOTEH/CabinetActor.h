@@ -32,7 +32,7 @@ public:
 	bool IsOpen() const;
 
 	UFUNCTION(BlueprintCallable, Category = "Cabinet")
-	void ToggleCabinet();
+	void ToggleCabinet(FName IngredientID);
 
 	virtual void Interact_Implementation() override;
 

@@ -40,13 +40,13 @@ void ACabinetActor::Interact_Implementation()
 void ACabinetActor::ShowDrawerForIngredient(FName IngredientID)
 {
 	ADrawerActor* TargetDrawer = nullptr;
-	ToggleCabinet();
+	ToggleCabinet(IngredientID);
 }
 
-void ACabinetActor::ToggleCabinet()
+void ACabinetActor::ToggleCabinet(FName IngredientID)
 {
 	IsCabinetOpen = !IsCabinetOpen;
-
+	ADrawerActor* TargetDrawer = nullptr;
 	for (ADrawerActor* Drawer : Drawers)
 	{
 		if (Drawer && Drawer->GetIngredientID() == IngredientID)
@@ -56,7 +56,7 @@ void ACabinetActor::ToggleCabinet()
 		}
 	}
 
-	if (!TargetDrawer || TargetDrawer == CurrentlyOpenDrawer) 
+	if (!TargetDrawer || TargetDrawer == CurrentlyOpenDrawer)
 		return;
 
 	if (CurrentlyOpenDrawer)
