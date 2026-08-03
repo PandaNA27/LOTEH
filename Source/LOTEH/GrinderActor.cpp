@@ -42,7 +42,7 @@ void AGrinderActor::Interact_Implementation()
 	if (!isCrafting)
 	{
 		isCrafting = true;
-		Crafting->StartGrinding(); // Only enters crafting stage if player press 'E'
+		//Crafting->StartGrinding(); // Only enters crafting stage if player press 'E'
 		UE_LOG(LogTemp, Warning, TEXT("Entered Crafting Mode"));
 	}
 	else
@@ -66,21 +66,21 @@ void AGrinderActor::StopInteraction_Implementation()
 	isDragging = false;
 }
 
-void AGrinderActor::UpdateInteraction_Implementation(float MouseDelta)
-{
-	if (!isDragging || !Crafting)
-		return;
-
-	float GrindAmount =	FMath::Abs(MouseDelta);
-
-	Crafting->AddGrindingProgress(GrindAmount);
-
-	//Handle Moving
-	HandleOffset += MouseDelta;
-	HandleOffset = FMath::Clamp(HandleOffset, -HandleMoveRange, HandleMoveRange);
-
-	FVector NewLocation = HandleBaseLocation;
-	NewLocation.X += HandleOffset;
-	Handle->SetRelativeLocation(NewLocation);
-}
+//void AGrinderActor::UpdateInteraction_Implementation(float MouseDelta)
+//{
+//	if (!isDragging || !Crafting)
+//		return;
+//
+//	float GrindAmount =	FMath::Abs(MouseDelta);
+//
+//	//Crafting->AddGrindingProgress(GrindAmount);
+//
+//	//Handle Moving
+//	HandleOffset += MouseDelta;
+//	HandleOffset = FMath::Clamp(HandleOffset, -HandleMoveRange, HandleMoveRange);
+//
+//	FVector NewLocation = HandleBaseLocation;
+//	NewLocation.X += HandleOffset;
+//	Handle->SetRelativeLocation(NewLocation);
+//}
 

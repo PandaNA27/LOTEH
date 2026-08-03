@@ -10,6 +10,9 @@
 class UStaticMeshComponent;
 class ADrawerActor;
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCabinetInteracted, ACabinetActor*, Cabinet);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSecretCabinetToggled, bool, bIsOpen);
+
 UCLASS()
 class LOTEH_API ACabinetActor : public AActor, public IInteractableInterface
 {
@@ -27,13 +30,35 @@ public:
 
 	virtual void Interact_Implementation() override;
 
+	UFUNCTION(BlueprintCallable)
+	void ShowDrawerForIngredient(FName IngredientID);
+
+	UFUNCTION(BlueprintPure, Category = "Cabinet")
+	bool IsSecretCompartmentOpen() const 
+	{ 
+		return IsCabinetOpen; 
+	}
+
 private:
+	UFUNCTION()
+	void HandleSecretDrawerTriggered(ADrawerActor* TriggeredDrawer);
+
 	UPROPERTY(VisibleAnywhere, Category = "Cabinet")
 	UStaticMeshComponent* CabinetMesh;
 
 	UPROPERTY(EditAnywhere, Category = "Cabinet")
 	TArray<ADrawerActor*> Drawers;
 
+	UPROPERTY()
+	ADrawerActor* CurrentlyOpenDrawer = nullptr;
+
 	UPROPERTY(VisibleAnywhere, Category = "Cabinet")
-	bool IsCabinetOpen = false; //To check the special cabinet's status
+	bool IsCabinetOpen = false; //Triggered only if drawer's isSecretMechanism is true, otherwise default value is false for all of the normal drawers
+
+public:
+	UPROPERTY(BlueprintAssignable)
+	FOnCabinetInteracted OnCabinetInteracted;
+
+	UPROPERTY(BlueprintAssignable)
+	FOnSecretCabinetToggled OnSecretCabinetToggled;
 };

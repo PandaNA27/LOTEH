@@ -5,34 +5,27 @@
 
 void UGrindingState::EnterState()
 {
-	GrindProgress = 0.0f;
+	GrindingProgress = 0.0f;
 
 	UE_LOG(LogTemp,	Warning, TEXT("Grinding Started"));
 }
 
 
 
-void UGrindingState::UpdateState(float DeltaTime)
+void UGrindingState::UpdateInteraction(const FVector2D& DragDelta)
 {
-}
+	if (bFinished)
+		return;
 
+	GrindingProgress += FMath::Abs(DragDelta.Y);
 
-
-void UGrindingState::AddGrindingProgress(float Amount)
-{
-	GrindProgress += Amount;
-	GrindProgress = FMath::Clamp(GrindProgress, 0.f, RequiredProgress);
-	UE_LOG(LogTemp, Warning, TEXT("Grinding: %.2f / %.2f"), GrindProgress, RequiredProgress);
-
-	if (IsFinished())
+	if (GrindingProgress >= RequiredProgress)
 	{
 		FinishState();
 	}
 }
 
-
-
-bool UGrindingState::IsFinished() const
+ECraftingStage UGrindingState::GetStage() const
 {
-	return GrindProgress >= RequiredProgress;
+	return ECraftingStage::Grinding;
 }

@@ -59,4 +59,7 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Drawer_Secret")
 	FOnSecretMechanismTriggered OnSecretMechanismTriggered;
+
+	UFUNCTION(BlueprintPure, Category = "Drawer")
+	FName GetIngredientID() const;
 };

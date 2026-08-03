@@ -5,6 +5,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "InputActionValue.h"
+#include "CraftingStage.h"
 #include "PlayerCharacter.generated.h"
 
 UENUM(BlueprintType)
@@ -68,7 +69,7 @@ protected:
 	UInputAction* IA_LeftMouse;
 
 	UPROPERTY(EditAnywhere, Category = "Input")
-	UInputAction* IA_MouseY;
+	UInputAction* IA_MouseDelta;
 
 	void Move(const FInputActionValue& Value);
 	void Look(const FInputActionValue& Value);
@@ -77,6 +78,9 @@ protected:
 	void LeftMousePressed();
 	void LeftMouseReleased();
 	void MouseMove(const FInputActionValue& Value);
+
+	UFUNCTION()
+	void HandleCraftStageChanged(ECraftingStage NewStage);
 
 public:	
 	// Called every frame

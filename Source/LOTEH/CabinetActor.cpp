@@ -22,6 +22,8 @@ void ACabinetActor::BeginPlay()
 			continue;
 
 		Drawer->AttachToActor(this, FAttachmentTransformRules::KeepWorldTransform);
+
+		Drawer->OnSecretMechanismTriggered.AddDynamic(this, &ACabinetActor::HandleSecretDrawerTriggered);
 	}
 }
 
@@ -32,18 +34,38 @@ TArray<ADrawerActor*> ACabinetActor::GetDrawers() const
 
 void ACabinetActor::Interact_Implementation()
 {
-	IsCabinetOpen = !IsCabinetOpen;
+	OnCabinetInteracted.Broadcast(this);
+}
+
+void ACabinetActor::ShowDrawerForIngredient(FName IngredientID)
+{
+	ADrawerActor* TargetDrawer = nullptr;
 
 	for (ADrawerActor* Drawer : Drawers)
 	{
-		if (!Drawer)
-			continue;
-
-		if (IsCabinetOpen)
-			Drawer->OpenDrawer();
-		else
-			Drawer->CloseDrawer();
+		if (Drawer && Drawer->GetIngredientID() == IngredientID)
+		{
+			TargetDrawer = Drawer;
+			break;
+		}
 	}
 
-	UE_LOG(LogTemp, Warning, TEXT("Cabinet Interact: bIsCabinetOpen=%d, Drawer Count=%d"), IsCabinetOpen, Drawers.Num());
+	if (!TargetDrawer || TargetDrawer == CurrentlyOpenDrawer) 
+		return;
+
+	if (CurrentlyOpenDrawer)
+	{
+		CurrentlyOpenDrawer->CloseDrawer();
+	}
+
+	TargetDrawer->OpenDrawer();
+	CurrentlyOpenDrawer = TargetDrawer;
+}
+
+void ACabinetActor::HandleSecretDrawerTriggered(ADrawerActor* TriggeredDrawer)
+{
+	IsCabinetOpen = !IsCabinetOpen;
+	OnSecretCabinetToggled.Broadcast(IsCabinetOpen);
+
+	UE_LOG(LogTemp, Warning, TEXT("Secret Cabinet Toggled: bIsCabinetOpen=%d"), IsCabinetOpen);
 }
