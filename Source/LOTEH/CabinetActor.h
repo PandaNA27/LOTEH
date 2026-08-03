@@ -28,6 +28,12 @@ public:
 	UFUNCTION(BlueprintCallable)
 	TArray<ADrawerActor*> GetDrawers() const;
 
+	UFUNCTION(BlueprintCallable, Category = "Cabinet")
+	bool IsOpen() const;
+
+	UFUNCTION(BlueprintCallable, Category = "Cabinet")
+	void ToggleCabinet();
+
 	virtual void Interact_Implementation() override;
 
 	UFUNCTION(BlueprintCallable)

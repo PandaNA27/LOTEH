@@ -40,6 +40,12 @@ void ACabinetActor::Interact_Implementation()
 void ACabinetActor::ShowDrawerForIngredient(FName IngredientID)
 {
 	ADrawerActor* TargetDrawer = nullptr;
+	ToggleCabinet();
+}
+
+void ACabinetActor::ToggleCabinet()
+{
+	IsCabinetOpen = !IsCabinetOpen;
 
 	for (ADrawerActor* Drawer : Drawers)
 	{
@@ -68,4 +74,9 @@ void ACabinetActor::HandleSecretDrawerTriggered(ADrawerActor* TriggeredDrawer)
 	OnSecretCabinetToggled.Broadcast(IsCabinetOpen);
 
 	UE_LOG(LogTemp, Warning, TEXT("Secret Cabinet Toggled: bIsCabinetOpen=%d"), IsCabinetOpen);
+}
+
+bool ACabinetActor::IsOpen() const
+{
+	return IsCabinetOpen;
 }

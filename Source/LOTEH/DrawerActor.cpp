@@ -61,3 +61,8 @@ FName ADrawerActor::GetIngredientID() const
 {
 	return DrawerItem ? DrawerItem->ItemID : NAME_None;
 }
+
+UStorageComponent* ADrawerActor::GetStorageComponent() const
+{
+	return Storage;
+}

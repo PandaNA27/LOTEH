@@ -51,6 +51,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Drawer")
 	bool IsDrawerOpen() const;
 
+	UFUNCTION(BlueprintCallable, Category = "Drawer")
+	UStorageComponent* GetStorageComponent() const;
+
 	UPROPERTY(BlueprintAssignable, Category = "Drawer")
 	FOnDrawerOpened OnDrawerOpened;
 
