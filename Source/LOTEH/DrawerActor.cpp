@@ -23,24 +23,15 @@ void ADrawerActor::BeginPlay()
 
 void ADrawerActor::Interact_Implementation()
 {
-	UE_LOG(LogTemp, Warning, TEXT("Drawer Interact Called, IsOpen=%d"), IsOpen);
-
 	if (!IsSecretMechanism)
 		return;
 
 	OnSecretMechanismTriggered.Broadcast(this);
-	UE_LOG(LogTemp, Warning, TEXT("Secret Mechanism Triggered"));
 
 	if (IsOpen)
-	{
 		CloseDrawer();
-		UE_LOG(LogTemp, Warning, TEXT("Drawer Closed"));
-	}
 	else
-	{
 		OpenDrawer();
-		UE_LOG(LogTemp, Warning, TEXT("Drawer Open"));
-	}
 }
 
 void ADrawerActor::OpenDrawer()
@@ -49,9 +40,6 @@ void ADrawerActor::OpenDrawer()
 		return;
 
 	IsOpen = true;
-
-	//PlayOpenAnimation ======
-	//Notify UI
 	OnDrawerOpened.Broadcast(this);
 }
 
@@ -61,12 +49,20 @@ void ADrawerActor::CloseDrawer()
 		return;
 
 	IsOpen = false;
-
-	//PlayCloseAnimation =====
 	OnDrawerClosed.Broadcast(this);
 }
 
 bool ADrawerActor::IsDrawerOpen() const
 {
 	return IsOpen;
+}
+
+FName ADrawerActor::GetIngredientID() const
+{
+	return DrawerItem ? DrawerItem->ItemID : NAME_None;
+}
+
+UStorageComponent* ADrawerActor::GetStorageComponent() const
+{
+	return Storage;
 }

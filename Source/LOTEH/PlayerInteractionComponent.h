@@ -25,10 +25,14 @@ public:
 	void Interact(); //Called by player when pressing 'E'
 	void LeftMousePressed();
 	void LeftMouseReleased();
-	void MouseMove(float MouseY);
+	void MouseMove(FVector2D Delta);
+
+	UFUNCTION(BlueprintCallable)
+	void SetUseScreenSpaceDetection(bool bUseScreenSpace);
 
 private:
 	void PerformLineTrace(); //Detect what object is infront of player
+	void PerformScreenSpaceTrace(); //Detect when camera focus
 
 	UPROPERTY()
 	UCameraComponent* PlayerCamera; //Camera used for line trace
@@ -38,5 +42,6 @@ private:
 
 	UPROPERTY(EditAnywhere, Category = "Interaction")
 	float interactionDistance = 100.f;
-	bool canInteract = false;
+
+	bool bUseScreenSpace = false;
 };

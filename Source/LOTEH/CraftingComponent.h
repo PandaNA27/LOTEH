@@ -4,58 +4,98 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "CraftingStage.h"
 #include "CraftingComponent.generated.h"
 
-UENUM(BlueprintType)
-enum class ECraftingStage : uint8
-{
-	None,
-	Grinding,
-	Mixing,
-	Molding,
-	Furnace,
-	Completed
-};
-
 class UCraftingState;
-class UGrindingState;
+//class URecipeData;
 
-UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCraftStageChanged, ECraftingStage, NewStage);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCraftFinished);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTablePhaseCompleted);
+
+UCLASS(ClassGroup = (Custom), meta = (BlueprintSpawnableComponent))
 class LOTEH_API UCraftingComponent : public UActorComponent
 {
 	GENERATED_BODY()
 
 public:
 	UCraftingComponent();
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 protected:
 	virtual void BeginPlay() override;
 
 private:
-	UPROPERTY(BlueprintReadOnly, meta = (AllowPrivateAccess = "true"))
-	ECraftingStage CurrentStage;
+	UPROPERTY()
+	UCraftingState* CurrentState = nullptr;
 
 	UPROPERTY()
-	TArray<FName> CurrentIngredients;
+	TMap<ECraftingStage, UCraftingState*> StateMap;
 
 	UPROPERTY()
-	UCraftingState* CurrentState;
+	ECraftingStage CurrentStage = ECraftingStage::None;
 
-	// Grinding State
 	UPROPERTY()
-	UGrindingState* GrindingState;
+	TArray<FName> CurrentIngredients; //Selected ingredients before crafting starts
 
-public:	
+	/*UPROPERTY()
+	URecipeData* CurrentRecipe = nullptr;*/
+
+	bool bPowderReady = false; //Result from grinding stage
+
+	void CreateStates();
+
+	UFUNCTION()
+	void HandleStateFinished();
+
+public:
 	UFUNCTION(BlueprintCallable)
-	void StartCrafting(TArray<FName> Ingredients);
-
+	void StartCrafting(const TArray<FName>& Ingredients /*, URecipeData* Recipe*/);
+	UFUNCTION(BlueprintCallable)
 	void ChangeStage(ECraftingStage NewStage);
+	UFUNCTION(BlueprintCallable) 
+	void EnterFurnaceStage();
 
 	UFUNCTION(BlueprintCallable)
-	ECraftingStage GetCurrentStage() const;
+	void NotifyInteractionStarted();
+	UFUNCTION(BlueprintCallable)
+	void NotifyInteractionStopped();
+	UFUNCTION(BlueprintCallable)
+	void NotifyInteractionUpdated(FVector2D DragDelta);
 
 	UFUNCTION(BlueprintCallable)
-	void StartGrinding();
+	ECraftingStage GetCurrentStage() const 
+	{ 
+		return CurrentStage; 
+	}
+	UFUNCTION(BlueprintCallable)
+	UCraftingState* GetCurrentState() const 
+	{ 
+		return CurrentState; 
+	}
+	UFUNCTION(BlueprintCallable)
+	const TArray<FName>& GetIngredients() const 
+	{ 
+		return CurrentIngredients; 
+	}
 
-	void AddGrindingProgress(float Amount);
+	/*UFUNCTION(BlueprintCallable)
+	URecipeData* GetRecipe() const { return CurrentRecipe; }*/
+
+	UFUNCTION(BlueprintPure) 
+	bool IsPowderReady() const 
+	{ 
+		return bPowderReady; 
+	}
+	void SetPowderReady(bool bReady) { bPowderReady = bReady; }
+
+	UPROPERTY(BlueprintAssignable)
+	FOnCraftStageChanged OnCraftStageChanged;
+
+	UPROPERTY(BlueprintAssignable)
+	FOnCraftFinished OnCraftFinished;
+
+	UPROPERTY(BlueprintAssignable) 
+	FOnTablePhaseCompleted OnTablePhaseCompleted;
 };

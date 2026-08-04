@@ -40,6 +40,11 @@ void APlayerCharacter::BeginPlay()
 				Subsystem->AddMappingContext(IMC, 0);
 		}
 	}
+
+	if (CraftingComponent)
+	{
+		CraftingComponent->OnCraftStageChanged.AddDynamic(this, &APlayerCharacter::HandleCraftStageChanged);
+	}
 }
 
 void APlayerCharacter::Tick(float DeltaTime)
@@ -68,8 +73,8 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 			EIC->BindAction(IA_LeftMouse, ETriggerEvent::Completed, this, &APlayerCharacter::LeftMouseReleased);
 		}
 		
-		if (IA_MouseY)
-			EIC->BindAction(IA_MouseY, ETriggerEvent::Triggered, this, &APlayerCharacter::MouseMove);
+		if (IA_MouseDelta)
+			EIC->BindAction(IA_MouseDelta, ETriggerEvent::Triggered, this, &APlayerCharacter::MouseMove);
 	}
 }
 
@@ -119,9 +124,14 @@ void APlayerCharacter::LeftMouseReleased()
 
 void APlayerCharacter::MouseMove(const FInputActionValue& Value)
 {
-	float MouseY = Value.Get<float>();
+	FVector2D Delta = Value.Get<FVector2D>();
 	if (PlayerInteraction)
-		PlayerInteraction->MouseMove(MouseY);
+		PlayerInteraction->MouseMove(Delta);
+}
+
+void APlayerCharacter::HandleCraftStageChanged(ECraftingStage NewStage)
+{
+	SetPlayerMode(NewStage == ECraftingStage::None ? EPlayerMode::Default : EPlayerMode::Crafting);
 }
 
 void APlayerCharacter::SetPlayerMode(EPlayerMode NewMode)
