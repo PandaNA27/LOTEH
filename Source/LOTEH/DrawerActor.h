@@ -51,6 +51,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Drawer")
 	bool IsDrawerOpen() const;
 
+	UFUNCTION(BlueprintCallable, Category = "Drawer")
+	UStorageComponent* GetStorageComponent() const;
+
 	UPROPERTY(BlueprintAssignable, Category = "Drawer")
 	FOnDrawerOpened OnDrawerOpened;
 
@@ -59,4 +62,7 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Drawer_Secret")
 	FOnSecretMechanismTriggered OnSecretMechanismTriggered;
+
+	UFUNCTION(BlueprintPure, Category = "Drawer")
+	FName GetIngredientID() const;
 };

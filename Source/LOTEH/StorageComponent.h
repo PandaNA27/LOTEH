@@ -38,7 +38,7 @@ private:
 	int32 MaxSlots = 10; //Max number of slots
 
 	//Actual storage data
-	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Storage", meta = (AllowPrivateAccess = "true"))
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Storage", meta = (AllowPrivateAccess = "true"))
 	TArray<FStorageSlot> StorageSlots;
 
 public:

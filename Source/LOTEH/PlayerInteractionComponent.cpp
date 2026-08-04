@@ -6,6 +6,7 @@
 #include "DrawDebugHelpers.h"
 #include "GameFramework/Actor.h"
 #include "InteractableInterface.h"
+#include "Kismet/GameplayStatics.h"
 
 UPlayerInteractionComponent::UPlayerInteractionComponent()
 {
@@ -29,11 +30,22 @@ void UPlayerInteractionComponent::TickComponent(float DeltaTime, ELevelTick Tick
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
-	PerformLineTrace();
+	if (bUseScreenSpace)
+		PerformScreenSpaceTrace();
+	else
+		PerformLineTrace();
+}
+
+void UPlayerInteractionComponent::SetUseScreenSpaceDetection(bool bUseScreenSpace_In)
+{
+	bUseScreenSpace = bUseScreenSpace_In;
 }
 
 void UPlayerInteractionComponent::Interact()
 {
+	UE_LOG(LogTemp, Warning, TEXT("Interact() called, CurrentInteractActor=%s"), 
+		CurrentInteractActor ? *CurrentInteractActor->GetName() : TEXT("NULL"));
+
 	if (!CurrentInteractActor)
 		return;
 	if (CurrentInteractActor->Implements<UInteractableInterface>())
@@ -59,10 +71,10 @@ void UPlayerInteractionComponent::LeftMouseReleased()
 		IInteractableInterface::Execute_StopInteraction(CurrentInteractActor);
 	}
 }
-void UPlayerInteractionComponent::MouseMove(float Delta)
+
+void UPlayerInteractionComponent::MouseMove(FVector2D Delta)
 {
-	if (!CurrentInteractActor)
-		return;
+	if (!CurrentInteractActor) return;
 	if (CurrentInteractActor->Implements<UInteractableInterface>())
 	{
 		IInteractableInterface::Execute_UpdateInteraction(CurrentInteractActor, Delta);
@@ -106,5 +118,33 @@ void UPlayerInteractionComponent::PerformLineTrace()
 
 	//DrawDebugLine(GetWorld(), start, end, hitObject ? FColor::Green : FColor::Red, false, 0.0f, 0, 1.0f);
 
+}
+
+void UPlayerInteractionComponent::PerformScreenSpaceTrace()
+{
+	APlayerController* PC = Cast<APlayerController>(GetOwner()->GetInstigatorController());
+	if (!PC) return;
+
+	FVector WorldLocation, WorldDirection;
+	if (!PC->DeprojectMousePositionToWorld(WorldLocation, WorldDirection))
+		return;
+
+	FVector end = WorldLocation + WorldDirection * 5000.f;
+
+	FHitResult hit;
+	FCollisionQueryParams params;
+	params.AddIgnoredActor(GetOwner());
+	bool hitObject = GetWorld()->LineTraceSingleByChannel(hit, WorldLocation, end, ECC_Visibility, params);
+
+	CurrentInteractActor = nullptr;
+
+	if (hitObject)
+	{
+		AActor* HitActor = hit.GetActor();
+		if (HitActor && HitActor->Implements<UInteractableInterface>())
+		{
+			CurrentInteractActor = HitActor;
+		}
+	}
 }
 

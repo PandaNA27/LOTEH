@@ -1,0 +1,68 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Components/ActorComponent.h"
+#include "IngredientSelectionComponent.generated.h"
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSelectionChanged);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSelectionConfirmed, const TArray<FName>&, ConfirmedIngredients);
+
+UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
+class LOTEH_API UIngredientSelectionComponent : public UActorComponent
+{
+	GENERATED_BODY()
+
+public:
+	UIngredientSelectionComponent();
+
+	UFUNCTION(BlueprintCallable)
+	bool ToggleIngredient(FName IngredientID);
+
+	UFUNCTION(BlueprintPure)
+	bool IsSelected(FName IngredientID) const 
+	{ 
+		return PendingSelection.Contains(IngredientID); 
+	}
+
+	UFUNCTION(BlueprintPure)
+	int32 GetSelectedCount() const 
+	{ 
+		return PendingSelection.Num(); 
+	}
+
+	UFUNCTION(BlueprintPure)
+	bool IsFull() const 
+	{ 
+		return PendingSelection.Num() >= MaxSelectable; 
+	}
+
+	UFUNCTION(BlueprintCallable)
+	void ConfirmSelection();
+
+	UFUNCTION(BlueprintCallable)
+	void DiscardSelection();
+
+	UFUNCTION(BlueprintPure)
+	const TArray<FName>& GetConfirmedIngredients() const 
+	{ 
+		return ConfirmedIngredients; 
+	}
+
+	UPROPERTY(BlueprintAssignable) 
+	FOnSelectionChanged OnSelectionChanged;
+
+	UPROPERTY(BlueprintAssignable) 
+	FOnSelectionConfirmed OnSelectionConfirmed;
+
+private:
+	UPROPERTY(EditDefaultsOnly, Category = "Selection")
+	int32 MaxSelectable = 5;
+
+	UPROPERTY() 
+	TArray<FName> PendingSelection;
+
+	UPROPERTY() 
+	TArray<FName> ConfirmedIngredients;
+};
