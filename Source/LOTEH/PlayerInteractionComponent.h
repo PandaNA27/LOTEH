@@ -8,6 +8,8 @@
 
 class UCameraComponent;
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnHoverTargetChanged, AActor*, NewTarget);
+
 UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
 class LOTEH_API UPlayerInteractionComponent : public UActorComponent
 {
@@ -29,6 +31,9 @@ public:
 
 	UFUNCTION(BlueprintCallable)
 	void SetUseScreenSpaceDetection(bool bUseScreenSpace);
+
+	UPROPERTY(BlueprintAssignable)
+	FOnHoverTargetChanged OnHoverTargetChanged;
 
 private:
 	void PerformLineTrace(); //Detect what object is infront of player

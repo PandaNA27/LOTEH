@@ -25,6 +25,9 @@ protected:
 	virtual void BeginPlay() override;
 
 public:
+
+	virtual FText GetInteractionText_Implementation() override;
+
 	UFUNCTION(BlueprintCallable)
 	TArray<ADrawerActor*> GetDrawers() const;
 
@@ -44,6 +47,9 @@ public:
 	{ 
 		return IsCabinetOpen; 
 	}
+
+	UFUNCTION(BlueprintCallable, Category = "Cabinet")
+	void CloseCurrentDrawer();
 
 private:
 	UFUNCTION()

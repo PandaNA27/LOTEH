@@ -19,6 +19,11 @@ ADrawerActor::ADrawerActor()
 void ADrawerActor::BeginPlay()
 {
 	Super::BeginPlay();
+
+	if (DrawerItem && Storage)
+	{
+		Storage->AddItem(DrawerItem->ItemID, InitialStock);
+	}
 }
 
 void ADrawerActor::Interact_Implementation()
@@ -65,4 +70,14 @@ FName ADrawerActor::GetIngredientID() const
 UStorageComponent* ADrawerActor::GetStorageComponent() const
 {
 	return Storage;
+}
+
+FText ADrawerActor::GetInteractionText_Implementation()
+{
+	if (IsSecretMechanism)
+	{
+		return FText::FromString(TEXT("Press E to Enter Furnace Room"));
+	}
+
+	return FText::GetEmpty();
 }

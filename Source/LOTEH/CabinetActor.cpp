@@ -4,6 +4,7 @@
 #include "CabinetActor.h"
 #include "Components/StaticMeshComponent.h"
 #include "DrawerActor.h"
+#include "ShopIngredientRegistrySubsystem.h"
 
 ACabinetActor::ACabinetActor()
 {
@@ -24,6 +25,14 @@ void ACabinetActor::BeginPlay()
 		Drawer->AttachToActor(this, FAttachmentTransformRules::KeepWorldTransform);
 
 		Drawer->OnSecretMechanismTriggered.AddDynamic(this, &ACabinetActor::HandleSecretDrawerTriggered);
+
+		if (Drawer->GetIngredientID() != NAME_None)
+		{
+			if (UShopIngredientRegistrySubsystem* Registry = GetGameInstance()->GetSubsystem<UShopIngredientRegistrySubsystem>())
+			{
+				Registry->RegisterDrawer(Drawer->GetIngredientID(), Drawer);
+			}
+		}
 	}
 }
 
@@ -55,6 +64,10 @@ void ACabinetActor::ToggleCabinet(FName IngredientID)
 			break;
 		}
 	}
+	UE_LOG(LogTemp, Warning, TEXT("ToggleCabinet called with %s, TargetDrawer=%s, CurrentlyOpen=%s"),
+		*IngredientID.ToString(),
+		TargetDrawer ? *TargetDrawer->GetName() : TEXT("NULL"),
+		CurrentlyOpenDrawer ? *CurrentlyOpenDrawer->GetName() : TEXT("NULL"));
 
 	if (!TargetDrawer || TargetDrawer == CurrentlyOpenDrawer)
 		return;
@@ -79,4 +92,18 @@ void ACabinetActor::HandleSecretDrawerTriggered(ADrawerActor* TriggeredDrawer)
 bool ACabinetActor::IsOpen() const
 {
 	return IsCabinetOpen;
+}
+
+void ACabinetActor::CloseCurrentDrawer()
+{
+	if (CurrentlyOpenDrawer)
+	{
+		CurrentlyOpenDrawer->CloseDrawer();
+		CurrentlyOpenDrawer = nullptr;
+	}
+}
+
+FText ACabinetActor::GetInteractionText_Implementation()
+{
+	return FText::FromString(TEXT("Press E to Interact"));
 }

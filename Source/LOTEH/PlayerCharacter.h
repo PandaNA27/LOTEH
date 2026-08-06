@@ -29,6 +29,7 @@ class UCameraComponent;
 class UPlayerInteractionComponent;
 class UPlayerInventoryComponent;
 class UCraftingComponent;
+class UIngredientSelectionComponent;
 
 UCLASS()
 class LOTEH_API APlayerCharacter : public ACharacter
@@ -70,6 +71,9 @@ protected:
 
 	UPROPERTY(EditAnywhere, Category = "Input")
 	UInputAction* IA_MouseDelta;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	UIngredientSelectionComponent* IngredientSelection;
 
 	void Move(const FInputActionValue& Value);
 	void Look(const FInputActionValue& Value);

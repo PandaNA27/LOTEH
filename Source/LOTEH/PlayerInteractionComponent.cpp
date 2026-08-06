@@ -86,6 +86,8 @@ void UPlayerInteractionComponent::PerformLineTrace()
 	if (!PlayerCamera)
 		return;
 
+	AActor* PreviousInteractActor = CurrentInteractActor;
+
 	FVector start = PlayerCamera->GetComponentLocation();
 	FVector end = start + PlayerCamera->GetForwardVector() * interactionDistance;
 
@@ -114,6 +116,11 @@ void UPlayerInteractionComponent::PerformLineTrace()
 				// Show "Press E"
 			}
 		}
+	}
+
+	if (CurrentInteractActor != PreviousInteractActor)
+	{
+		OnHoverTargetChanged.Broadcast(CurrentInteractActor);
 	}
 
 	//DrawDebugLine(GetWorld(), start, end, hitObject ? FColor::Green : FColor::Red, false, 0.0f, 0, 1.0f);

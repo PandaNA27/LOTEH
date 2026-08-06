@@ -36,6 +36,9 @@ private:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Drawer", meta = (AllowPrivateAccess = "true"))
 	UItemData* DrawerItem;
 
+	UPROPERTY(EditAnywhere, Category = "Drawer")
+	int32 InitialStock = 0;
+
 	UPROPERTY(EditAnywhere, Category="Drawer")
 	bool IsOpen;
 
@@ -44,7 +47,7 @@ private:
 
 public:
 	virtual void Interact_Implementation() override;
-
+	virtual FText GetInteractionText_Implementation() override;
 	void OpenDrawer();
 	void CloseDrawer();
 

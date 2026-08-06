@@ -38,6 +38,12 @@ public:
 		return PendingSelection.Num() >= MaxSelectable; 
 	}
 
+	UFUNCTION(BlueprintPure)
+	TArray<FName> GetPendingSelection() const
+	{
+		return PendingSelection;
+	}
+
 	UFUNCTION(BlueprintCallable)
 	void ConfirmSelection();
 
@@ -50,6 +56,15 @@ public:
 		return ConfirmedIngredients; 
 	}
 
+	UFUNCTION(BlueprintCallable)
+	bool AddQuantity(FName IngredientID);
+
+	UFUNCTION(BlueprintCallable)
+	bool RemoveQuantity(FName IngredientID);
+
+	UFUNCTION(BlueprintPure)
+	int32 GetQuantity(FName IngredientID) const;
+
 	UPROPERTY(BlueprintAssignable) 
 	FOnSelectionChanged OnSelectionChanged;
 
@@ -59,6 +74,12 @@ public:
 private:
 	UPROPERTY(EditDefaultsOnly, Category = "Selection")
 	int32 MaxSelectable = 5;
+
+	UPROPERTY(EditDefaultsOnly, Category = "Selection")
+	int32 MaxPerIngredient = 10;
+
+	UPROPERTY()
+	TMap<FName, int32> PendingQuantities;
 
 	UPROPERTY() 
 	TArray<FName> PendingSelection;

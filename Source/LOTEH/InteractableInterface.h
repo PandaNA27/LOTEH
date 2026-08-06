@@ -33,4 +33,7 @@ public:
 	//Mouse movement
 	UFUNCTION(BlueprintNativeEvent, BlueprintCallable)
 	void UpdateInteraction(FVector2D DragDelta);
+
+	UFUNCTION(BlueprintNativeEvent, BlueprintCallable)
+	FText GetInteractionText();
 };

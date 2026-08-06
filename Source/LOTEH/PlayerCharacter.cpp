@@ -11,6 +11,7 @@
 #include "PlayerInteractionComponent.h"
 #include "PlayerInventoryComponent.h"
 #include "CraftingComponent.h"
+#include "IngredientSelectionComponent.h"
 
 // Sets default values
 APlayerCharacter::APlayerCharacter()
@@ -26,6 +27,7 @@ APlayerCharacter::APlayerCharacter()
 	PlayerInteraction = CreateDefaultSubobject<UPlayerInteractionComponent>(TEXT("Interaction Component"));
 	PlayerInventory = CreateDefaultSubobject<UPlayerInventoryComponent>(TEXT("Inventory Component"));
 	CraftingComponent = CreateDefaultSubobject<UCraftingComponent>(TEXT("Crafting Component"));
+	IngredientSelection = CreateDefaultSubobject<UIngredientSelectionComponent>(TEXT("Ingredient Selection Component"));
 }
 
 void APlayerCharacter::BeginPlay()
