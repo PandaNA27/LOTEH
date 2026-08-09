@@ -10,14 +10,11 @@ void UCraftingState::EnterState()
 }
 
 void UCraftingState::ExitState() {}
-
 void UCraftingState::UpdateState(float DeltaTime) {}
-
 void UCraftingState::StartInteraction() {}
-
 void UCraftingState::StopInteraction() {}
-
 void UCraftingState::UpdateInteraction(const FVector2D& DragDelta) {}
+void UCraftingState::PerformPrimaryAction() {}
 
 bool UCraftingState::IsFinished() const
 {

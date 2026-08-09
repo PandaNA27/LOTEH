@@ -2,17 +2,29 @@
 
 
 #include "IngredientSelectionComponent.h"
+#include "PlayerInventoryComponent.h"
 
 UIngredientSelectionComponent::UIngredientSelectionComponent()
 {
 	PrimaryComponentTick.bCanEverTick = false;
 }
 
+void UIngredientSelectionComponent::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (AActor* Owner = GetOwner())
+	{
+		Inventory = Owner->FindComponentByClass<UPlayerInventoryComponent>();
+	}
+
+}
 bool UIngredientSelectionComponent::ToggleIngredient(FName IngredientID)
 {
 	if (PendingSelection.Contains(IngredientID))
 	{
 		PendingSelection.Remove(IngredientID);
+		PendingQuantities.Remove(IngredientID);
 		OnSelectionChanged.Broadcast();
 		return true;
 	}
@@ -20,14 +32,28 @@ bool UIngredientSelectionComponent::ToggleIngredient(FName IngredientID)
 	if (IsFull()) 
 		return false;
 
+	if (Inventory && Inventory->GetItemQuantity(IngredientID) <= 0)
+		return false;
+
 	PendingSelection.Add(IngredientID);
+	PendingQuantities.Add(IngredientID, 1);
 	OnSelectionChanged.Broadcast();
 	return true;
 }
 
 void UIngredientSelectionComponent::ConfirmSelection()
 {
-	ConfirmedIngredients = PendingSelection;
+	ConfirmedIngredients = PendingQuantities;
+
+	// Actually deduct the picked amounts from the player's inventory now that the selection is locked in for this craft.
+	if (Inventory)
+	{
+		for (const auto& Pair : ConfirmedIngredients)
+		{
+			Inventory->RemoveItem(Pair.Key, Pair.Value);
+		}
+	}
+
 	PendingSelection.Empty();
 	PendingQuantities.Empty();
 	OnSelectionConfirmed.Broadcast(ConfirmedIngredients);
@@ -45,9 +71,12 @@ bool UIngredientSelectionComponent::AddQuantity(FName IngredientID)
 	int32& Qty = PendingQuantities.FindOrAdd(IngredientID);
 
 	if (Qty >= MaxPerIngredient)
-	{
 		return false;
-	}
+
+	// Never let the player select more than they actually own
+	const int32 OwnedQty = Inventory ? Inventory->GetItemQuantity(IngredientID) : 0;
+	if (Qty >= OwnedQty)
+		return false;
 
 	if (!PendingSelection.Contains(IngredientID))
 	{

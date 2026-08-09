@@ -4,13 +4,15 @@
 #include "CraftingFixtureActor.h"
 #include "Components/StaticMeshComponent.h"
 #include "CraftingComponent.h"
-#include "IngredientSelectionComponent.h"
 
 ACraftingFixtureActor::ACraftingFixtureActor()
 {
 	PrimaryActorTick.bCanEverTick = false;
 	FixtureMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("FixtureMesh"));
 	SetRootComponent(FixtureMesh);
+
+	CameraFocusPoint = CreateDefaultSubobject<USceneComponent>(TEXT("CameraFocusPoint"));
+	CameraFocusPoint->SetupAttachment(FixtureMesh);
 }
 
 void ACraftingFixtureActor::BeginPlay()

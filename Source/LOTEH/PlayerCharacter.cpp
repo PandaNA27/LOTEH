@@ -77,6 +77,12 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		
 		if (IA_MouseDelta)
 			EIC->BindAction(IA_MouseDelta, ETriggerEvent::Triggered, this, &APlayerCharacter::MouseMove);
+
+		if (IA_HoldHeat)
+		{
+			EIC->BindAction(IA_HoldHeat, ETriggerEvent::Started, this, &APlayerCharacter::HoldHeatPressed);
+			EIC->BindAction(IA_HoldHeat, ETriggerEvent::Completed, this, &APlayerCharacter::HoldHeatReleased);
+		}
 	}
 }
 
@@ -108,18 +114,37 @@ void APlayerCharacter::Look(const FInputActionValue& Value)
 
 void APlayerCharacter::Interact()
 {
+	// While inside a crafting session, 'E' progresses whatever one-off step the current stage needs (pour sticking agent, roll dough, etc) instead of re-hovering the world.
+	if (CurrentMode == EPlayerMode::Crafting && CraftingComponent)
+	{
+		CraftingComponent->NotifyPrimaryAction();
+		return;
+	}
+
 	if (PlayerInteraction)
 		PlayerInteraction->Interact();
 }
 
 void APlayerCharacter::LeftMousePressed()
 {
+	if (CurrentMode == EPlayerMode::Crafting && CraftingComponent)
+	{
+		CraftingComponent->NotifyInteractionStarted();
+		return;
+	}
+
 	if (PlayerInteraction)
 		PlayerInteraction->LeftMousePressed();
 }
 
 void APlayerCharacter::LeftMouseReleased()
 {
+	if (CurrentMode == EPlayerMode::Crafting && CraftingComponent)
+	{
+		CraftingComponent->NotifyInteractionStopped();
+		return;
+	}
+
 	if (PlayerInteraction)
 		PlayerInteraction->LeftMouseReleased();
 }
@@ -127,13 +152,35 @@ void APlayerCharacter::LeftMouseReleased()
 void APlayerCharacter::MouseMove(const FInputActionValue& Value)
 {
 	FVector2D Delta = Value.Get<FVector2D>();
+
+	if (CurrentMode == EPlayerMode::Crafting && CraftingComponent)
+	{
+		CraftingComponent->NotifyInteractionUpdated(Delta);
+		return;
+	}
+
 	if (PlayerInteraction)
 		PlayerInteraction->MouseMove(Delta);
 }
 
+void APlayerCharacter::HoldHeatPressed()
+{
+	if (CraftingComponent)
+		CraftingComponent->NotifyInteractionStarted();
+}
+
+void APlayerCharacter::HoldHeatReleased()
+{
+	if (CraftingComponent)
+		CraftingComponent->NotifyInteractionStopped();
+}
+
 void APlayerCharacter::HandleCraftStageChanged(ECraftingStage NewStage)
 {
-	SetPlayerMode(NewStage == ECraftingStage::None ? EPlayerMode::Default : EPlayerMode::Crafting);
+	// None: no crafting in progress. Completed: furnace just finished baking.
+	// Both mean "give control back to normal movement".
+	const bool bCraftingActive = (NewStage != ECraftingStage::None && NewStage != ECraftingStage::Completed);
+	SetPlayerMode(bCraftingActive ? EPlayerMode::Crafting : EPlayerMode::Default);
 }
 
 void APlayerCharacter::SetPlayerMode(EPlayerMode NewMode)
@@ -142,6 +189,12 @@ void APlayerCharacter::SetPlayerMode(EPlayerMode NewMode)
 		return;
 
 	CurrentMode = NewMode;
+
+	// Pause world hover-tracing while crafting — input is routed directly to CraftingComponent instead (see LeftMousePressed/Released/MouseMove/Interact above).
+	if (PlayerInteraction)
+	{
+		PlayerInteraction->SetInteractionPaused(CurrentMode == EPlayerMode::Crafting);
+	}
 }
 
 EPlayerMode APlayerCharacter::GetPlayerMode() const

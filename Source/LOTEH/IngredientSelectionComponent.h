@@ -6,10 +6,12 @@
 #include "Components/ActorComponent.h"
 #include "IngredientSelectionComponent.generated.h"
 
-DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSelectionChanged);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSelectionConfirmed, const TArray<FName>&, ConfirmedIngredients);
+class UPlayerInventoryComponent;
 
-UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSelectionChanged);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSelectionConfirmed, const TMap<FName, int32>&, ConfirmedIngredients);
+
+UCLASS(ClassGroup = (Custom), meta = (BlueprintSpawnableComponent))
 class LOTEH_API UIngredientSelectionComponent : public UActorComponent
 {
 	GENERATED_BODY()
@@ -17,25 +19,29 @@ class LOTEH_API UIngredientSelectionComponent : public UActorComponent
 public:
 	UIngredientSelectionComponent();
 
+protected:
+	virtual void BeginPlay() override;
+
+public:
 	UFUNCTION(BlueprintCallable)
 	bool ToggleIngredient(FName IngredientID);
 
 	UFUNCTION(BlueprintPure)
-	bool IsSelected(FName IngredientID) const 
-	{ 
-		return PendingSelection.Contains(IngredientID); 
+	bool IsSelected(FName IngredientID) const
+	{
+		return PendingSelection.Contains(IngredientID);
 	}
 
 	UFUNCTION(BlueprintPure)
-	int32 GetSelectedCount() const 
-	{ 
-		return PendingSelection.Num(); 
+	int32 GetSelectedCount() const
+	{
+		return PendingSelection.Num();
 	}
 
 	UFUNCTION(BlueprintPure)
-	bool IsFull() const 
-	{ 
-		return PendingSelection.Num() >= MaxSelectable; 
+	bool IsFull() const
+	{
+		return PendingSelection.Num() >= MaxSelectable;
 	}
 
 	UFUNCTION(BlueprintPure)
@@ -51,9 +57,9 @@ public:
 	void DiscardSelection();
 
 	UFUNCTION(BlueprintPure)
-	const TArray<FName>& GetConfirmedIngredients() const 
-	{ 
-		return ConfirmedIngredients; 
+	const TMap<FName, int32>& GetConfirmedIngredients() const
+	{
+		return ConfirmedIngredients;
 	}
 
 	UFUNCTION(BlueprintCallable)
@@ -65,13 +71,16 @@ public:
 	UFUNCTION(BlueprintPure)
 	int32 GetQuantity(FName IngredientID) const;
 
-	UPROPERTY(BlueprintAssignable) 
+	UPROPERTY(BlueprintAssignable)
 	FOnSelectionChanged OnSelectionChanged;
 
-	UPROPERTY(BlueprintAssignable) 
+	UPROPERTY(BlueprintAssignable)
 	FOnSelectionConfirmed OnSelectionConfirmed;
 
 private:
+	UPROPERTY()
+	UPlayerInventoryComponent* Inventory = nullptr;
+
 	UPROPERTY(EditDefaultsOnly, Category = "Selection")
 	int32 MaxSelectable = 5;
 
@@ -81,9 +90,9 @@ private:
 	UPROPERTY()
 	TMap<FName, int32> PendingQuantities;
 
-	UPROPERTY() 
+	UPROPERTY()
 	TArray<FName> PendingSelection;
 
-	UPROPERTY() 
-	TArray<FName> ConfirmedIngredients;
+	UPROPERTY()
+	TMap<FName, int32> ConfirmedIngredients;
 };

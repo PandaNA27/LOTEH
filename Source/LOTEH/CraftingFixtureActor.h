@@ -28,6 +28,12 @@ protected:
 	UPROPERTY(VisibleAnywhere)
 	UStaticMeshComponent* FixtureMesh;
 
+	UPROPERTY(VisibleAnywhere, Category = "Crafting Fixture")
+	USceneComponent* CameraFocusPoint;
+
+	UPROPERTY(EditAnywhere, Category = "Crafting Fixture")
+	int32 FixtureLevel = 1;
+
 	UPROPERTY()
 	UCraftingComponent* Crafting = nullptr;
 
@@ -37,7 +43,19 @@ public:
 	virtual void StopInteraction_Implementation() override;
 	virtual void UpdateInteraction_Implementation(FVector2D DragDelta) override;
 
+	UFUNCTION(BlueprintPure)
+	ECraftingStage GetAssociatedStage() const { return AssociatedStage; }
+
+	UFUNCTION(BlueprintPure)
+	USceneComponent* GetCameraFocusPoint() const { return CameraFocusPoint; }
+
+	UFUNCTION(BlueprintPure)
+	int32 GetFixtureLevel() const { return FixtureLevel; }
+
 	UFUNCTION(BlueprintImplementableEvent) 
 	void OnDragUpdated(FVector2D DragDelta);
 
+	// Called by the orchestrator (table/room) right before the camera moves away from this fixture, so its Blueprint can play a finish animation (grind -> pour into bowl, etc).
+	UFUNCTION(BlueprintImplementableEvent, Category = "Crafting Fixture")
+	void OnStageCompleted();
 };

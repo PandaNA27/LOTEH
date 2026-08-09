@@ -12,13 +12,9 @@ UENUM(BlueprintType)
 enum class EPlayerMode : uint8
 {
 	Default UMETA(DisplayName = "Default"),
-
 	DrawerSelection UMETA(DisplayName = "Drawer Selection"),
-
 	Crafting UMETA(DisplayName = "Crafting"),
-
 	Dialogue UMETA(DisplayName = "Dialogue"),
-
 	Pause UMETA(DisplayName = "Pause")
 };
 
@@ -72,6 +68,9 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Input")
 	UInputAction* IA_MouseDelta;
 
+	UPROPERTY(EditAnywhere, Category = "Input")
+	UInputAction* IA_HoldHeat; //Space
+
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	UIngredientSelectionComponent* IngredientSelection;
 
@@ -83,14 +82,14 @@ protected:
 	void LeftMouseReleased();
 	void MouseMove(const FInputActionValue& Value);
 
+	void HoldHeatPressed();
+	void HoldHeatReleased();
+
 	UFUNCTION()
 	void HandleCraftStageChanged(ECraftingStage NewStage);
 
-public:	
-	// Called every frame
+public:
 	virtual void Tick(float DeltaTime) override;
-
-	// Called to bind functionality to input
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 
 	void SetPlayerMode(EPlayerMode NewMode);

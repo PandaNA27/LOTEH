@@ -6,35 +6,31 @@
 void UMoldingState::EnterState()
 {
 	Super::EnterState();
-	CurrentPhase = EMoldingPhase::RollDough;
-	PressingProgress = 0.0f;
+	CurrentPhase = EMoldingPhase::PlaceInMold;
+	MoldingProgress = 0.0f;
 }
 
-void UMoldingState::RollDough() 
-{ 
-	if (CurrentPhase == EMoldingPhase::RollDough)   
-		CurrentPhase = EMoldingPhase::PlaceInMold; 
+
+void UMoldingState::PlaceInMold()
+{
+	if (CurrentPhase == EMoldingPhase::PlaceInMold)
+		CurrentPhase = EMoldingPhase::CloseLid;
 }
 
-void UMoldingState::PlaceInMold() 
-{ 
-	if (CurrentPhase == EMoldingPhase::PlaceInMold) 
-		CurrentPhase = EMoldingPhase::CloseLid; 
-}
+void UMoldingState::CloseLid()
+{
+	if (CurrentPhase == EMoldingPhase::CloseLid)
+		CurrentPhase = EMoldingPhase::MoldDough;
 
-void UMoldingState::CloseLid() 
-{ 
-	if (CurrentPhase == EMoldingPhase::CloseLid)   
-		CurrentPhase = EMoldingPhase::Pressing; 
 }
 
 void UMoldingState::UpdateInteraction(const FVector2D& DragDelta)
 {
-	if (bFinished || CurrentPhase != EMoldingPhase::Pressing)
+	if (bFinished || CurrentPhase != EMoldingPhase::MoldDough)
 		return;
 
-	PressingProgress += FMath::Abs(DragDelta.Y);
-	if (PressingProgress >= RequiredProgress)
+	MoldingProgress += FMath::Abs(DragDelta.Y);
+	if (MoldingProgress >= RequiredProgress)
 	{
 		CurrentPhase = EMoldingPhase::Completed;
 		FinishState();

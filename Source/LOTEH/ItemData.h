@@ -19,6 +19,7 @@ enum class EItemRarity : uint8
 {
 	Common,
 	Rare,
+	Legendary
 };
 
 UCLASS()
@@ -34,7 +35,7 @@ public:
 	FText DisplayName;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
-	EItemEffect Effect;
+	TArray<EItemEffect> Effects;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	EItemRarity Rarity;
@@ -47,4 +48,14 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	UTexture2D* Icon;
+
+	// ===== Pill Condtion =====
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
+	FText FlavourName;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
+	FName SideEffectTag;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
+	int32 SingleIngredientSideEffectThreshold = 5;
 };

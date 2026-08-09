@@ -39,7 +39,7 @@ void UCraftingComponent::CreateStates()
 	}
 }
 
-void UCraftingComponent::StartCrafting(const TArray<FName>& Ingredients)
+void UCraftingComponent::StartCrafting(const TMap<FName, int32>& Ingredients)
 {
 	CurrentIngredients = Ingredients;
 	bPowderReady = false;
@@ -56,8 +56,10 @@ void UCraftingComponent::ChangeStage(ECraftingStage NewStage)
 
 	SetComponentTickEnabled(NewStage == ECraftingStage::Furnace);
 
-	if (CurrentState) CurrentState->EnterState();
+	if (CurrentState) 
+		CurrentState->EnterState();
 	OnCraftStageChanged.Broadcast(NewStage);
+
 	if (NewStage == ECraftingStage::Completed)
 	{
 		OnCraftFinished.Broadcast();
@@ -83,9 +85,9 @@ void UCraftingComponent::HandleStateFinished()
 		break;
 
 	case ECraftingStage::Molding:
-		if (CurrentState) CurrentState->ExitState();
-		CurrentState = nullptr;
-		CurrentStage = ECraftingStage::None;
+		// Route through ChangeStage (instead of manually clearing CurrentState/CurrentStage)
+		// so OnCraftStageChanged(None) fires consistently — APlayerCharacter relies on that broadcast to know when to drop back into EPlayerMode::Default.
+		ChangeStage(ECraftingStage::None);
 		OnTablePhaseCompleted.Broadcast();
 		break;
 
@@ -100,17 +102,26 @@ void UCraftingComponent::HandleStateFinished()
 
 void UCraftingComponent::NotifyInteractionStarted() 
 { 
-	if (CurrentState) CurrentState->StartInteraction(); 
+	if (CurrentState) 
+		CurrentState->StartInteraction(); 
 }
 
 void UCraftingComponent::NotifyInteractionStopped() 
 {
-	if (CurrentState) CurrentState->StopInteraction(); 
+	if (CurrentState) 
+		CurrentState->StopInteraction(); 
 }
 
 void UCraftingComponent::NotifyInteractionUpdated(FVector2D DragDelta) 
 { 
-	if (CurrentState) CurrentState->UpdateInteraction(DragDelta); 
+	if (CurrentState) 
+		CurrentState->UpdateInteraction(DragDelta); 
+}
+
+void UCraftingComponent::NotifyPrimaryAction()
+{
+	if (CurrentState) 
+		CurrentState->PerformPrimaryAction();
 }
 
 void UCraftingComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)

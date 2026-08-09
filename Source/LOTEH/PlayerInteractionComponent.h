@@ -32,12 +32,20 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void SetUseScreenSpaceDetection(bool bUseScreenSpace);
 
+	UFUNCTION(BlueprintCallable)
+	void SetInteractionPaused(bool bPaused);
+
+	UFUNCTION(BlueprintPure)
+	bool IsInteractionPaused() const { return bInteractionPaused; }
+
 	UPROPERTY(BlueprintAssignable)
 	FOnHoverTargetChanged OnHoverTargetChanged;
 
 private:
 	void PerformLineTrace(); //Detect what object is infront of player
 	void PerformScreenSpaceTrace(); //Detect when camera focus
+
+	bool GetActiveCameraView(FVector& OutLocation, FRotator& OutRotation) const;
 
 	UPROPERTY()
 	UCameraComponent* PlayerCamera; //Camera used for line trace
@@ -49,4 +57,5 @@ private:
 	float interactionDistance = 100.f;
 
 	bool bUseScreenSpace = false;
+	bool bInteractionPaused = false;
 };

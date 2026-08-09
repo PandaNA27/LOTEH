@@ -5,6 +5,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "CraftingComponent.h"
 #include "IngredientSelectionComponent.h"
+#include "CraftingFixtureActor.h"
 
 ACraftingTableActor::ACraftingTableActor()
 {
@@ -29,19 +30,33 @@ void ACraftingTableActor::BeginPlay()
 	if (Crafting)
 	{
 		Crafting->OnTablePhaseCompleted.AddDynamic(this, &ACraftingTableActor::HandleTablePhaseCompleted);
+		Crafting->OnCraftStageChanged.AddDynamic(this, &ACraftingTableActor::HandleCraftStageChanged);
 	}
+}
+
+ACraftingFixtureActor* ACraftingTableActor::GetFixtureForStage(ECraftingStage Stage) const
+{
+	for (ACraftingFixtureActor* Fixture : OrderedFixtures)
+	{
+		if (Fixture && Fixture->GetAssociatedStage() == Stage)
+		{
+			return Fixture;
+		}
+	}
+	return nullptr;
 }
 
 void ACraftingTableActor::Interact_Implementation()
 {
 	UE_LOG(LogTemp, Warning, TEXT("[Table] Interact called. Crafting=%d bSessionActive=%d Stage=%d"), Crafting != nullptr, bSessionActive, Crafting ? (int32)Crafting->GetCurrentStage() : -1);
-		if (!Crafting || bSessionActive)
+	
+	if (!Crafting || bSessionActive)
 			return;
 
 	if (Crafting->GetCurrentStage() != ECraftingStage::None)
 		return;
 
-	TArray<FName> Ingredients = Selection ? Selection->GetConfirmedIngredients() : TArray<FName>();
+	TMap<FName, int32> Ingredients = Selection ? Selection->GetConfirmedIngredients() : TMap<FName, int32>();
 	/*if (Ingredients.Num() == 0)
 		return;*/
 
@@ -56,5 +71,23 @@ void ACraftingTableActor::HandleTablePhaseCompleted()
 {
 	//After molding stage end, return to WASD movement
 	bSessionActive = false;
+	CurrentFixture = nullptr;
 	OnTableSessionEnded.Broadcast();
+}
+
+void ACraftingTableActor::HandleCraftStageChanged(ECraftingStage NewStage)
+{
+	if (NewStage != ECraftingStage::Grinding && NewStage != ECraftingStage::Mixing && NewStage != ECraftingStage::Molding)
+		return;
+
+	ACraftingFixtureActor* PreviousFixture = CurrentFixture;
+	ACraftingFixtureActor* NewFixture = GetFixtureForStage(NewStage);
+
+	if (PreviousFixture)
+	{
+		PreviousFixture->OnStageCompleted();
+	}
+
+	CurrentFixture = NewFixture;
+	OnCameraTransitionRequested.Broadcast(PreviousFixture, NewFixture);
 }

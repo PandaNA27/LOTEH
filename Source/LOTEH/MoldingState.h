@@ -9,10 +9,9 @@
 UENUM(BlueprintType)
 enum class EMoldingPhase : uint8
 {
-	RollDough,
 	PlaceInMold,
 	CloseLid,
-	Pressing,
+	MoldDough,
 	Completed
 };
 
@@ -20,30 +19,27 @@ UCLASS()
 class LOTEH_API UMoldingState : public UCraftingState
 {
 	GENERATED_BODY()
-	
+
 public:
 	virtual void EnterState() override;
 	virtual void UpdateInteraction(const FVector2D& DragDelta) override;
 	virtual ECraftingStage GetStage() const override;
 
-	UFUNCTION(BlueprintCallable) 
-	void RollDough();
-
-	UFUNCTION(BlueprintCallable) 
+	UFUNCTION(BlueprintCallable)
 	void PlaceInMold();
 
-	UFUNCTION(BlueprintCallable) 
+	UFUNCTION(BlueprintCallable)
 	void CloseLid();
 
 	UFUNCTION(BlueprintPure)
-	EMoldingPhase GetCurrentPhase() const 
-	{ 
-		return CurrentPhase; 
+	EMoldingPhase GetCurrentPhase() const
+	{
+		return CurrentPhase;
 	}
 
 private:
-	EMoldingPhase CurrentPhase = EMoldingPhase::RollDough;
-	float PressingProgress = 0.0f;
+	EMoldingPhase CurrentPhase = EMoldingPhase::PlaceInMold;
+	float MoldingProgress = 0.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Molding")
 	float RequiredProgress = 100.0f;

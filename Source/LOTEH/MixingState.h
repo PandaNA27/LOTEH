@@ -24,6 +24,7 @@ class LOTEH_API UMixingState : public UCraftingState
 public:
 	virtual void EnterState() override;
 	virtual void UpdateInteraction(const FVector2D& DragDelta) override;
+	virtual void PerformPrimaryAction() override;
 	virtual ECraftingStage GetStage() const override;
 
 	UFUNCTION(BlueprintCallable)
@@ -34,6 +35,12 @@ public:
 
 	UFUNCTION(BlueprintPure)
 	ECraftingDragDirection GetTargetDirection() const { return TargetDirection; }
+
+	UFUNCTION(BlueprintPure)
+	int32 GetCurrentMatchIndex() const { return CurrentMatchIndex; }
+
+	UFUNCTION(BlueprintPure)
+	int32 GetRequiredDirectionMatches() const { return RequiredDirectionMatches; }
 
 	UPROPERTY(BlueprintAssignable)
 	FOnMixingDirectionChanged OnDirectionChanged;

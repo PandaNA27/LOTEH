@@ -5,6 +5,8 @@
 #include "Camera/CameraComponent.h"
 #include "DrawDebugHelpers.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
 #include "InteractableInterface.h"
 #include "Kismet/GameplayStatics.h"
 
@@ -30,6 +32,13 @@ void UPlayerInteractionComponent::TickComponent(float DeltaTime, ELevelTick Tick
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
+	// While inside a crafting session, nothing world-space needs to be hovered — 
+	// Input is routed directly to UCraftingComponent by APlayerCharacter instead. See SetInteractionPaused.
+	if (bInteractionPaused)
+	{
+		return;
+	}
+
 	if (bUseScreenSpace)
 		PerformScreenSpaceTrace();
 	else
@@ -39,6 +48,36 @@ void UPlayerInteractionComponent::TickComponent(float DeltaTime, ELevelTick Tick
 void UPlayerInteractionComponent::SetUseScreenSpaceDetection(bool bUseScreenSpace_In)
 {
 	bUseScreenSpace = bUseScreenSpace_In;
+}
+
+void UPlayerInteractionComponent::SetInteractionPaused(bool bPaused)
+{
+	if (bInteractionPaused == bPaused)
+		return;
+
+	bInteractionPaused = bPaused;
+
+	if (bInteractionPaused && CurrentInteractActor)
+	{
+		// Clear any stale hover target/highlight so nothing stays "highlighted" while paused.
+		CurrentInteractActor = nullptr;
+		OnHoverTargetChanged.Broadcast(nullptr);
+	}
+}
+
+bool UPlayerInteractionComponent::GetActiveCameraView(FVector& OutLocation, FRotator& OutRotation) const
+{
+	APlayerController* PC = GetOwner() ? Cast<APlayerController>(GetOwner()->GetInstigatorController()) : nullptr;
+	if (!PC || !PC->PlayerCameraManager)
+	{
+		return false;
+	}
+
+	// PlayerCameraManager always reflects whatever is actually being rendered right now, regardless of which actor is the current ViewTarget (player camera, a crafting-focus camera, etc). 
+	// Using this instead of a cached UCameraComponent* keeps trace/deprojection correct across camera transitions.
+	OutLocation = PC->PlayerCameraManager->GetCameraLocation();
+	OutRotation = PC->PlayerCameraManager->GetCameraRotation();
+	return true;
 }
 
 void UPlayerInteractionComponent::Interact()
@@ -83,13 +122,15 @@ void UPlayerInteractionComponent::MouseMove(FVector2D Delta)
 
 void UPlayerInteractionComponent::PerformLineTrace()
 {
-	if (!PlayerCamera)
+	FVector start;
+	FRotator rotation;
+
+	if (!GetActiveCameraView(start, rotation))
 		return;
 
 	AActor* PreviousInteractActor = CurrentInteractActor;
 
-	FVector start = PlayerCamera->GetComponentLocation();
-	FVector end = start + PlayerCamera->GetForwardVector() * interactionDistance;
+	FVector end = start + rotation.Vector() * interactionDistance;
 
 	FHitResult hit;
 	FCollisionQueryParams params;
@@ -103,17 +144,11 @@ void UPlayerInteractionComponent::PerformLineTrace()
 	{
 		AActor* HitActor = hit.GetActor();
 
-
 		if (HitActor)
 		{
-			//UE_LOG(LogTemp, Warning, TEXT("Hit Actor: %s, Implements Interface: %d"),*HitActor->GetName(), HitActor->Implements<UInteractableInterface>());
-
 			if (HitActor->Implements<UInteractableInterface>())
 			{
 				CurrentInteractActor = HitActor;
-
-				// Later:
-				// Show "Press E"
 			}
 		}
 	}
@@ -127,15 +162,19 @@ void UPlayerInteractionComponent::PerformLineTrace()
 
 }
 
+
+// Currently useless
 void UPlayerInteractionComponent::PerformScreenSpaceTrace()
 {
-	APlayerController* PC = Cast<APlayerController>(GetOwner()->GetInstigatorController());
-	if (!PC) return;
+	APlayerController* PC = GetOwner() ? Cast<APlayerController>(GetOwner()->GetInstigatorController()) : nullptr;
+	if (!PC) 
+		return;
 
 	FVector WorldLocation, WorldDirection;
 	if (!PC->DeprojectMousePositionToWorld(WorldLocation, WorldDirection))
 		return;
 
+	AActor* PreviousInteractActor = CurrentInteractActor;
 	FVector end = WorldLocation + WorldDirection * 5000.f;
 
 	FHitResult hit;
@@ -152,6 +191,11 @@ void UPlayerInteractionComponent::PerformScreenSpaceTrace()
 		{
 			CurrentInteractActor = HitActor;
 		}
+	}
+
+	if (CurrentInteractActor != PreviousInteractActor)
+	{
+		OnHoverTargetChanged.Broadcast(CurrentInteractActor);
 	}
 }
 

@@ -37,10 +37,7 @@ private:
 	ECraftingStage CurrentStage = ECraftingStage::None;
 
 	UPROPERTY()
-	TArray<FName> CurrentIngredients; //Selected ingredients before crafting starts
-
-	/*UPROPERTY()
-	URecipeData* CurrentRecipe = nullptr;*/
+	TMap<FName, int32> CurrentIngredients; //Selected ingredients'id and amount before crafting starts
 
 	bool bPowderReady = false; //Result from grinding stage
 
@@ -51,9 +48,11 @@ private:
 
 public:
 	UFUNCTION(BlueprintCallable)
-	void StartCrafting(const TArray<FName>& Ingredients /*, URecipeData* Recipe*/);
+	void StartCrafting(const TMap<FName, int32>& Ingredients);
+	
 	UFUNCTION(BlueprintCallable)
 	void ChangeStage(ECraftingStage NewStage);
+	
 	UFUNCTION(BlueprintCallable) 
 	void EnterFurnaceStage();
 
@@ -63,6 +62,8 @@ public:
 	void NotifyInteractionStopped();
 	UFUNCTION(BlueprintCallable)
 	void NotifyInteractionUpdated(FVector2D DragDelta);
+	UFUNCTION(BlueprintCallable)
+	void NotifyPrimaryAction();
 
 	UFUNCTION(BlueprintCallable)
 	ECraftingStage GetCurrentStage() const 
@@ -75,13 +76,11 @@ public:
 		return CurrentState; 
 	}
 	UFUNCTION(BlueprintCallable)
-	const TArray<FName>& GetIngredients() const 
-	{ 
-		return CurrentIngredients; 
+	UFUNCTION(BlueprintCallable)
+	const TMap<FName, int32>& GetIngredients() const
+	{
+		return CurrentIngredients;
 	}
-
-	/*UFUNCTION(BlueprintCallable)
-	URecipeData* GetRecipe() const { return CurrentRecipe; }*/
 
 	UFUNCTION(BlueprintPure) 
 	bool IsPowderReady() const 
