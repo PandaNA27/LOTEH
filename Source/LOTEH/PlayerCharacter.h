@@ -68,9 +68,6 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Input")
 	UInputAction* IA_MouseDelta;
 
-	UPROPERTY(EditAnywhere, Category = "Input")
-	UInputAction* IA_HoldHeat; //Space
-
 	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
 	UIngredientSelectionComponent* IngredientSelection;
 
@@ -81,9 +78,6 @@ protected:
 	void LeftMousePressed();
 	void LeftMouseReleased();
 	void MouseMove(const FInputActionValue& Value);
-
-	void HoldHeatPressed();
-	void HoldHeatReleased();
 
 	UFUNCTION()
 	void HandleCraftStageChanged(ECraftingStage NewStage);

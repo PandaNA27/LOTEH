@@ -30,9 +30,6 @@ public:
 	void MouseMove(FVector2D Delta);
 
 	UFUNCTION(BlueprintCallable)
-	void SetUseScreenSpaceDetection(bool bUseScreenSpace);
-
-	UFUNCTION(BlueprintCallable)
 	void SetInteractionPaused(bool bPaused);
 
 	UFUNCTION(BlueprintPure)
@@ -43,7 +40,6 @@ public:
 
 private:
 	void PerformLineTrace(); //Detect what object is infront of player
-	void PerformScreenSpaceTrace(); //Detect when camera focus
 
 	bool GetActiveCameraView(FVector& OutLocation, FRotator& OutRotation) const;
 
@@ -56,6 +52,5 @@ private:
 	UPROPERTY(EditAnywhere, Category = "Interaction")
 	float interactionDistance = 100.f;
 
-	bool bUseScreenSpace = false;
 	bool bInteractionPaused = false;
 };

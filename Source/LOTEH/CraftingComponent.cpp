@@ -119,12 +119,6 @@ void UCraftingComponent::NotifyInteractionUpdated(FVector2D DragDelta)
 		CurrentState->UpdateInteraction(DragDelta); 
 }
 
-void UCraftingComponent::NotifyPrimaryAction()
-{
-	if (CurrentState) 
-		CurrentState->PerformPrimaryAction();
-}
-
 void UCraftingComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
