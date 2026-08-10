@@ -6,6 +6,7 @@
 void UMoldingState::EnterState()
 {
 	Super::EnterState();
+
 	CurrentPhase = EMoldingPhase::PlaceInMold;
 	MoldingProgress = 0.0f;
 }

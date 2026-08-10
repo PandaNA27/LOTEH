@@ -10,8 +10,21 @@ UENUM(BlueprintType)
 enum class EItemEffect : uint8
 {
 	None,
-	Blood,
-	Poison
+	MenstrualRegulation,
+	BloodRecovery,
+	BloodClotting,
+	RegenerateFlesh,
+	BoostEnergy,
+	RestoreQiFlow,
+	BoostImmunity,
+	RestoreBlackHair,
+	StrengthenTendonsAndBones,
+	NourishesLiverAndKisneys,
+	Detoxify,
+	Poison,
+	ClearInternalHeat,
+	CalmsMind,
+	NourishesHeart
 };
 
 UENUM(BlueprintType)

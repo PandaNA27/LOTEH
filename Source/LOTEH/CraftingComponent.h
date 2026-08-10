@@ -75,7 +75,7 @@ public:
 	{ 
 		return CurrentState; 
 	}
-	UFUNCTION(BlueprintCallable)
+
 	UFUNCTION(BlueprintCallable)
 	const TMap<FName, int32>& GetIngredients() const
 	{
