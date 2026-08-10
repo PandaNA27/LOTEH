@@ -38,16 +38,8 @@ void UPlayerInteractionComponent::TickComponent(float DeltaTime, ELevelTick Tick
 	{
 		return;
 	}
-
-	if (bUseScreenSpace)
-		PerformScreenSpaceTrace();
-	else
-		PerformLineTrace();
-}
-
-void UPlayerInteractionComponent::SetUseScreenSpaceDetection(bool bUseScreenSpace_In)
-{
-	bUseScreenSpace = bUseScreenSpace_In;
+	
+	PerformLineTrace();
 }
 
 void UPlayerInteractionComponent::SetInteractionPaused(bool bPaused)
@@ -161,41 +153,3 @@ void UPlayerInteractionComponent::PerformLineTrace()
 	//DrawDebugLine(GetWorld(), start, end, hitObject ? FColor::Green : FColor::Red, false, 0.0f, 0, 1.0f);
 
 }
-
-
-// Currently useless
-void UPlayerInteractionComponent::PerformScreenSpaceTrace()
-{
-	APlayerController* PC = GetOwner() ? Cast<APlayerController>(GetOwner()->GetInstigatorController()) : nullptr;
-	if (!PC) 
-		return;
-
-	FVector WorldLocation, WorldDirection;
-	if (!PC->DeprojectMousePositionToWorld(WorldLocation, WorldDirection))
-		return;
-
-	AActor* PreviousInteractActor = CurrentInteractActor;
-	FVector end = WorldLocation + WorldDirection * 5000.f;
-
-	FHitResult hit;
-	FCollisionQueryParams params;
-	params.AddIgnoredActor(GetOwner());
-	bool hitObject = GetWorld()->LineTraceSingleByChannel(hit, WorldLocation, end, ECC_Visibility, params);
-
-	CurrentInteractActor = nullptr;
-
-	if (hitObject)
-	{
-		AActor* HitActor = hit.GetActor();
-		if (HitActor && HitActor->Implements<UInteractableInterface>())
-		{
-			CurrentInteractActor = HitActor;
-		}
-	}
-
-	if (CurrentInteractActor != PreviousInteractActor)
-	{
-		OnHoverTargetChanged.Broadcast(CurrentInteractActor);
-	}
-}
-

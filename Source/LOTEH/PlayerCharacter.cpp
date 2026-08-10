@@ -77,12 +77,6 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		
 		if (IA_MouseDelta)
 			EIC->BindAction(IA_MouseDelta, ETriggerEvent::Triggered, this, &APlayerCharacter::MouseMove);
-
-		if (IA_HoldHeat)
-		{
-			EIC->BindAction(IA_HoldHeat, ETriggerEvent::Started, this, &APlayerCharacter::HoldHeatPressed);
-			EIC->BindAction(IA_HoldHeat, ETriggerEvent::Completed, this, &APlayerCharacter::HoldHeatReleased);
-		}
 	}
 }
 
@@ -114,13 +108,6 @@ void APlayerCharacter::Look(const FInputActionValue& Value)
 
 void APlayerCharacter::Interact()
 {
-	// While inside a crafting session, 'E' progresses whatever one-off step the current stage needs (pour sticking agent, roll dough, etc) instead of re-hovering the world.
-	if (CurrentMode == EPlayerMode::Crafting && CraftingComponent)
-	{
-		CraftingComponent->NotifyPrimaryAction();
-		return;
-	}
-
 	if (PlayerInteraction)
 		PlayerInteraction->Interact();
 }
@@ -161,18 +148,6 @@ void APlayerCharacter::MouseMove(const FInputActionValue& Value)
 
 	if (PlayerInteraction)
 		PlayerInteraction->MouseMove(Delta);
-}
-
-void APlayerCharacter::HoldHeatPressed()
-{
-	if (CraftingComponent)
-		CraftingComponent->NotifyInteractionStarted();
-}
-
-void APlayerCharacter::HoldHeatReleased()
-{
-	if (CraftingComponent)
-		CraftingComponent->NotifyInteractionStopped();
 }
 
 void APlayerCharacter::HandleCraftStageChanged(ECraftingStage NewStage)

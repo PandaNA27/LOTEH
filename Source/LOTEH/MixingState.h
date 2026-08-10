@@ -24,7 +24,6 @@ class LOTEH_API UMixingState : public UCraftingState
 public:
 	virtual void EnterState() override;
 	virtual void UpdateInteraction(const FVector2D& DragDelta) override;
-	virtual void PerformPrimaryAction() override;
 	virtual ECraftingStage GetStage() const override;
 
 	UFUNCTION(BlueprintCallable)

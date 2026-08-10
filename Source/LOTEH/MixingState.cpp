@@ -37,14 +37,6 @@ void UMixingState::UpdateInteraction(const FVector2D& DragDelta)
 	}
 }
 
-void UMixingState::PerformPrimaryAction()
-{
-	if (CurrentPhase == EMixingPhase::AddAgent)
-	{
-		AddStickyAgent();
-	}
-}
-
 void UMixingState::AddStickyAgent()
 {
 	if (CurrentPhase != EMixingPhase::AddAgent)

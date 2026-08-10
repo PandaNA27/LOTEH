@@ -62,8 +62,6 @@ public:
 	void NotifyInteractionStopped();
 	UFUNCTION(BlueprintCallable)
 	void NotifyInteractionUpdated(FVector2D DragDelta);
-	UFUNCTION(BlueprintCallable)
-	void NotifyPrimaryAction();
 
 	UFUNCTION(BlueprintCallable)
 	ECraftingStage GetCurrentStage() const 
