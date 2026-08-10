@@ -20,5 +20,9 @@ private:
 	float GrindingProgress = 0.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Grinding")
-	float RequiredProgress = 100.f;
+	float RequiredProgressPerUnit = 100.f;
+
+public:
+	UFUNCTION(BlueprintPure)
+	float GetGrindProgressFraction() const;
 };

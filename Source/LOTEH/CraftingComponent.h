@@ -13,6 +13,7 @@ class UCraftingState;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCraftStageChanged, ECraftingStage, NewStage);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCraftFinished);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTablePhaseCompleted);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnIngredientGround, FName, GroundIngredient);
 
 UCLASS(ClassGroup = (Custom), meta = (BlueprintSpawnableComponent))
 class LOTEH_API UCraftingComponent : public UActorComponent
@@ -45,6 +46,14 @@ private:
 
 	UFUNCTION()
 	void HandleStateFinished();
+
+	UPROPERTY()
+	TArray<FName> GrindQueue;
+
+	UPROPERTY()
+	int32 GrindIndex = 0;
+
+	void BuildGrindQueueFromIngredients();
 
 public:
 	UFUNCTION(BlueprintCallable)
@@ -97,4 +106,23 @@ public:
 
 	UPROPERTY(BlueprintAssignable) 
 	FOnTablePhaseCompleted OnTablePhaseCompleted;
+
+	UFUNCTION(BlueprintPure)
+	FName GetCurrentGrindIngredient() const
+	{
+		return GrindQueue.IsValidIndex(GrindIndex) ? GrindQueue[GrindIndex] : NAME_None;
+	}
+
+	UFUNCTION(BlueprintPure)
+	int32 GetCurrentGrindQuantity() const
+	{
+		const int32* Qty = CurrentIngredients.Find(GetCurrentGrindIngredient());
+		return Qty ? *Qty : 0;
+	}
+
+	// Moves to the next ingredient in the grind queue. Returns true if there is one, false if the queue is finished.
+	bool AdvanceGrindQueue();
+
+	UPROPERTY(BlueprintAssignable)
+	FOnIngredientGround OnIngredientGround;
 };

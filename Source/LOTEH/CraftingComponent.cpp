@@ -42,6 +42,7 @@ void UCraftingComponent::CreateStates()
 void UCraftingComponent::StartCrafting(const TMap<FName, int32>& Ingredients)
 {
 	CurrentIngredients = Ingredients;
+	BuildGrindQueueFromIngredients();
 	bPowderReady = false;
 	ChangeStage(ECraftingStage::Grinding);
 }
@@ -131,4 +132,17 @@ void UCraftingComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 	{
 		CurrentState->UpdateState(DeltaTime);
 	}
+}
+
+void UCraftingComponent::BuildGrindQueueFromIngredients()
+{
+	GrindQueue.Empty();
+	GrindIndex = 0;
+	CurrentIngredients.GetKeys(GrindQueue);
+}
+
+bool UCraftingComponent::AdvanceGrindQueue()
+{
+	GrindIndex++;
+	return GrindQueue.IsValidIndex(GrindIndex);
 }
