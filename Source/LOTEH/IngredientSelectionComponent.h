@@ -9,7 +9,8 @@
 class UPlayerInventoryComponent;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSelectionChanged);
-DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSelectionConfirmed, const TMap<FName, int32>&, ConfirmedIngredients);
+//DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSelectionConfirmed, const TMap<FName, int32>&, ConfirmedIngredients);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSelectionConfirmed, TArray<FName>, ConfirmedIngredients);
 
 UCLASS(ClassGroup = (Custom), meta = (BlueprintSpawnableComponent))
 class LOTEH_API UIngredientSelectionComponent : public UActorComponent
@@ -57,7 +58,7 @@ public:
 	void DiscardSelection();
 
 	UFUNCTION(BlueprintPure)
-	const TMap<FName, int32>& GetConfirmedIngredients() const
+	const TArray<FName>& GetConfirmedIngredients() const
 	{
 		return ConfirmedIngredients;
 	}
@@ -77,6 +78,15 @@ public:
 	UPROPERTY(BlueprintAssignable)
 	FOnSelectionConfirmed OnSelectionConfirmed;
 
+	UFUNCTION(BlueprintCallable)
+	bool ConfirmForCrafting();
+
+	UFUNCTION(BlueprintPure)
+	const TMap<FName, int32>& GetConfirmedCraftingIngredients() const
+	{
+		return ConfirmedIngredientsWithQuantity;
+	}
+
 private:
 	UPROPERTY()
 	UPlayerInventoryComponent* Inventory = nullptr;
@@ -94,5 +104,8 @@ private:
 	TArray<FName> PendingSelection;
 
 	UPROPERTY()
-	TMap<FName, int32> ConfirmedIngredients;
+	TArray<FName> ConfirmedIngredients;
+
+	UPROPERTY()
+	TMap<FName, int32> ConfirmedIngredientsWithQuantity;
 };

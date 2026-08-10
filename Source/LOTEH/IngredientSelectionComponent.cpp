@@ -41,19 +41,26 @@ bool UIngredientSelectionComponent::ToggleIngredient(FName IngredientID)
 	return true;
 }
 
+//void UIngredientSelectionComponent::ConfirmSelection()
+//{
+//	ConfirmedIngredients = PendingQuantities;
+//
+//	// Actually deduct the picked amounts from the player's inventory now that the selection is locked in for this craft.
+//	if (Inventory)
+//	{
+//		for (const auto& Pair : ConfirmedIngredients)
+//		{
+//			Inventory->RemoveItem(Pair.Key, Pair.Value);
+//		}
+//	}
+//
+//	PendingSelection.Empty();
+//	PendingQuantities.Empty();
+//	OnSelectionConfirmed.Broadcast(ConfirmedIngredients);
+//}
 void UIngredientSelectionComponent::ConfirmSelection()
 {
-	ConfirmedIngredients = PendingQuantities;
-
-	// Actually deduct the picked amounts from the player's inventory now that the selection is locked in for this craft.
-	if (Inventory)
-	{
-		for (const auto& Pair : ConfirmedIngredients)
-		{
-			Inventory->RemoveItem(Pair.Key, Pair.Value);
-		}
-	}
-
+	ConfirmedIngredients = PendingSelection;
 	PendingSelection.Empty();
 	PendingQuantities.Empty();
 	OnSelectionConfirmed.Broadcast(ConfirmedIngredients);
@@ -74,9 +81,9 @@ bool UIngredientSelectionComponent::AddQuantity(FName IngredientID)
 		return false;
 
 	// Never let the player select more than they actually own
-	const int32 OwnedQty = Inventory ? Inventory->GetItemQuantity(IngredientID) : 0;
+	/*const int32 OwnedQty = Inventory ? Inventory->GetItemQuantity(IngredientID) : 0;
 	if (Qty >= OwnedQty)
-		return false;
+		return false;*/
 
 	if (!PendingSelection.Contains(IngredientID))
 	{
@@ -117,4 +124,29 @@ int32 UIngredientSelectionComponent::GetQuantity(FName IngredientID) const
 {
 	const int32* Qty = PendingQuantities.Find(IngredientID);
 	return Qty ? *Qty : 0;
+}
+
+bool UIngredientSelectionComponent::ConfirmForCrafting()
+{
+	if (!Inventory)
+		return false;
+
+	// Make sure the player still actually owns enough of everything staged
+	for (const auto& Pair : PendingQuantities)
+	{
+		if (Inventory->GetItemQuantity(Pair.Key) < Pair.Value)
+			return false;
+	}
+
+	// Consume it - this is the "use it up to craft" step
+	for (const auto& Pair : PendingQuantities)
+	{
+		Inventory->RemoveItem(Pair.Key, Pair.Value);
+	}
+
+	ConfirmedIngredientsWithQuantity = PendingQuantities;
+	PendingSelection.Empty();
+	PendingQuantities.Empty();
+
+	return true;
 }

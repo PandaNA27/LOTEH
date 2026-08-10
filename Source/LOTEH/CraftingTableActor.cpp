@@ -56,11 +56,14 @@ void ACraftingTableActor::Interact_Implementation()
 	if (Crafting->GetCurrentStage() != ECraftingStage::None)
 		return;
 
-	TMap<FName, int32> Ingredients = Selection ? Selection->GetConfirmedIngredients() : TMap<FName, int32>();
+	//TMap<FName, int32> Ingredients = Selection ? Selection->GetConfirmedIngredients() : TMap<FName, int32>();
 	/*if (Ingredients.Num() == 0)
 		return;*/
 
-	Crafting->StartCrafting(Ingredients);
+	if (!Selection || !Selection->ConfirmForCrafting())
+		return;
+
+	Crafting->StartCrafting(Selection->GetConfirmedCraftingIngredients());
 	bSessionActive = true;
 
 	UE_LOG(LogTemp, Warning, TEXT("[Table] StartCrafting called, broadcasting OnTableSessionStarted"));

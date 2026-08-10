@@ -65,4 +65,5 @@ public:
 
 	UPROPERTY(BlueprintAssignable)
 	FOnCraftingCameraTransition OnCameraTransitionRequested;
+	
 };
