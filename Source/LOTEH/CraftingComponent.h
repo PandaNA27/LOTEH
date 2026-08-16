@@ -5,10 +5,10 @@
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
 #include "CraftingStage.h"
+#include "CraftingTuningData.h"
 #include "CraftingComponent.generated.h"
 
 class UCraftingState;
-//class URecipeData;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCraftStageChanged, ECraftingStage, NewStage);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCraftFinished);
@@ -58,11 +58,11 @@ private:
 public:
 	UFUNCTION(BlueprintCallable)
 	void StartCrafting(const TMap<FName, int32>& Ingredients);
-	
+
 	UFUNCTION(BlueprintCallable)
 	void ChangeStage(ECraftingStage NewStage);
-	
-	UFUNCTION(BlueprintCallable) 
+
+	UFUNCTION(BlueprintCallable)
 	void EnterFurnaceStage();
 
 	UFUNCTION(BlueprintCallable)
@@ -73,14 +73,14 @@ public:
 	void NotifyInteractionUpdated(FVector2D DragDelta);
 
 	UFUNCTION(BlueprintCallable)
-	ECraftingStage GetCurrentStage() const 
-	{ 
-		return CurrentStage; 
+	ECraftingStage GetCurrentStage() const
+	{
+		return CurrentStage;
 	}
 	UFUNCTION(BlueprintCallable)
-	UCraftingState* GetCurrentState() const 
-	{ 
-		return CurrentState; 
+	UCraftingState* GetCurrentState() const
+	{
+		return CurrentState;
 	}
 
 	UFUNCTION(BlueprintCallable)
@@ -89,10 +89,10 @@ public:
 		return CurrentIngredients;
 	}
 
-	UFUNCTION(BlueprintPure) 
-	bool IsPowderReady() const 
-	{ 
-		return bPowderReady; 
+	UFUNCTION(BlueprintPure)
+	bool IsPowderReady() const
+	{
+		return bPowderReady;
 	}
 	void SetPowderReady(bool bReady) { bPowderReady = bReady; }
 
@@ -102,7 +102,7 @@ public:
 	UPROPERTY(BlueprintAssignable)
 	FOnCraftFinished OnCraftFinished;
 
-	UPROPERTY(BlueprintAssignable) 
+	UPROPERTY(BlueprintAssignable)
 	FOnTablePhaseCompleted OnTablePhaseCompleted;
 
 	UFUNCTION(BlueprintPure)
@@ -123,4 +123,10 @@ public:
 
 	UPROPERTY(BlueprintAssignable)
 	FOnIngredientGround OnIngredientGround;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Crafting")
+	UCraftingTuningData* TuningData = nullptr;
+
+	UFUNCTION(BlueprintPure)
+	UCraftingTuningData* GetTuningData() const { return TuningData; }
 };

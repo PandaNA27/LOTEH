@@ -2,6 +2,7 @@
 
 
 #include "MoldingState.h"
+#include "CraftingComponent.h"
 
 void UMoldingState::EnterState()
 {
@@ -31,7 +32,10 @@ void UMoldingState::UpdateInteraction(const FVector2D& DragDelta)
 		return;
 
 	MoldingProgress += FMath::Abs(DragDelta.Y);
-	if (MoldingProgress >= RequiredProgress)
+
+	const float Required = (CraftingOwner && CraftingOwner->GetTuningData()) ? CraftingOwner->GetTuningData()->MoldingRequiredProgress : 100.f;
+
+	if (MoldingProgress >= Required)
 	{
 		CurrentPhase = EMoldingPhase::Completed;
 		FinishState();
