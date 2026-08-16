@@ -82,7 +82,7 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 
 void APlayerCharacter::Move(const FInputActionValue& Value)
 {
-	if (!Controller)
+	if (!Controller || CurrentMode != EPlayerMode::Default)
 		return;
 
 	FVector2D movementVector = Value.Get<FVector2D>();
@@ -97,7 +97,7 @@ void APlayerCharacter::Move(const FInputActionValue& Value)
 
 void APlayerCharacter::Look(const FInputActionValue& Value)
 {
-	if (!Controller)
+	if (!Controller || CurrentMode != EPlayerMode::Default)
 		return;
 
 	FVector2D lookAxisVector = Value.Get<FVector2D>();
@@ -175,5 +175,36 @@ void APlayerCharacter::SetPlayerMode(EPlayerMode NewMode)
 EPlayerMode APlayerCharacter::GetPlayerMode() const
 {
 	return CurrentMode;
+}
+
+void APlayerCharacter::RegisterMenuOpened(EPlayerMode Mode)
+{
+	OpenMenuCount++;
+	SetPlayerMode(Mode);
+
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		PC->SetShowMouseCursor(true);
+		FInputModeGameAndUI InputMode;
+		InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		PC->SetInputMode(InputMode);
+	}
+}
+
+void APlayerCharacter::RegisterMenuClosed()
+{
+	OpenMenuCount = FMath::Max(0, OpenMenuCount - 1);
+
+	if (OpenMenuCount == 0)
+	{
+		SetPlayerMode(EPlayerMode::Default);
+
+		if (APlayerController* PC = Cast<APlayerController>(GetController()))
+		{
+			PC->SetShowMouseCursor(false);
+			FInputModeGameOnly InputMode;
+			PC->SetInputMode(InputMode);
+		}
+	}
 }
 
