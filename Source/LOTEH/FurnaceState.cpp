@@ -2,6 +2,7 @@
 
 
 #include "FurnaceState.h"
+#include "CraftingComponent.h"
 
 void UFurnaceState::EnterState()
 {
@@ -14,15 +15,27 @@ void UFurnaceState::EnterState()
 	GenerateZones();
 }
 
+UCraftingTuningData* UFurnaceState::GetTuning() const
+{
+	return CraftingOwner ? CraftingOwner->GetTuningData() : nullptr;
+}
+
 void UFurnaceState::GenerateZones()
 {
-	const float UsableStart = BottomMarginPercent;
-	const float UsableEnd = 100.f - TopMarginPercent;
+	const UCraftingTuningData* T = GetTuning();
+	const float TopMargin = T ? T->FurnaceTopMarginPercent : 10.f;
+	const float BottomMargin = T ? T->FurnaceBottomMarginPercent : 10.f;
+	const FVector2D SmallRange = T ? T->FurnaceSmallZoneWidthRange : FVector2D(8.f, 14.f);
+	const FVector2D MediumRange = T ? T->FurnaceMediumZoneWidthRange : FVector2D(8.f, 14.f);
+	const FVector2D LargeRange = T ? T->FurnaceLargeZoneWidthRange : FVector2D(8.f, 14.f);
+
+	const float UsableStart = BottomMargin;
+	const float UsableEnd = 100.f - TopMargin;
 	const float UsableLength = FMath::Max(UsableEnd - UsableStart, 0.f);
 
-	float SmallWidth = FMath::RandRange(SmallZoneWidthRange.X, SmallZoneWidthRange.Y);
-	float MediumWidth = FMath::RandRange(MediumZoneWidthRange.X, MediumZoneWidthRange.Y);
-	float LargeWidth = FMath::RandRange(LargeZoneWidthRange.X, LargeZoneWidthRange.Y);
+	float SmallWidth = FMath::RandRange(SmallRange.X, SmallRange.Y);
+	float MediumWidth = FMath::RandRange(MediumRange.X, MediumRange.Y);
+	float LargeWidth = FMath::RandRange(LargeRange.X, LargeRange.Y);
 
 	float TotalZoneWidth = SmallWidth + MediumWidth + LargeWidth;
 	if (TotalZoneWidth > UsableLength && TotalZoneWidth > 0.f)
@@ -75,14 +88,17 @@ void UFurnaceState::UpdateState(float DeltaTime)
 	if (bFinished) 
 		return;
 
-	const float Speed = bIsHolding ? RiseSpeed : -FallSpeed * ExternalDrainMultiplier;
-	FireHeight = FMath::Clamp(FireHeight + Speed * DeltaTime, 0.0f, 100.0f);
+	const UCraftingTuningData* T = GetTuning();
+	const float Rise = T ? T->FurnaceRiseSpeed : 40.f;
+	const float Fall = T ? T->FurnaceFallSpeed : 25.f;
+	const float RequiredDuration = T ? T->FurnaceRequiredCraftDuration : 15.f;
 
+	const float Speed = bIsHolding ? Rise : -Fall * ExternalDrainMultiplier;
+	FireHeight = FMath::Clamp(FireHeight + Speed * DeltaTime, 0.0f, 100.0f);
 	TimeInZone.FindOrAdd(EvaluateZoneAt(FireHeight)) += DeltaTime;
 	OnFireHeightChanged.Broadcast(FireHeight);
-
 	ElapsedTime += DeltaTime;
-	if (ElapsedTime >= RequiredCraftDuration)
+	if (ElapsedTime >= RequiredDuration)
 	{
 		FinishState();
 	}

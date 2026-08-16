@@ -18,6 +18,8 @@ void UGrindingState::UpdateInteraction(const FVector2D& DragDelta)
 
 	GrindingProgress += FMath::Abs(DragDelta.Y);
 
+	const float RequiredProgressPerUnit = (CraftingOwner->GetTuningData()) ? CraftingOwner->GetTuningData()->GrindingRequiredProgressPerUnit : 100.f;
+
 	const int32 Quantity = FMath::Max(1, CraftingOwner->GetCurrentGrindQuantity());
 	const float RequiredForThisIngredient = RequiredProgressPerUnit * Quantity;
 
@@ -40,6 +42,8 @@ float UGrindingState::GetGrindProgressFraction() const
 {
 	if (!CraftingOwner)
 		return 0.0f;
+
+	const float RequiredProgressPerUnit = (CraftingOwner->GetTuningData()) ? CraftingOwner->GetTuningData()->GrindingRequiredProgressPerUnit : 100.f;
 
 	const int32 Quantity = FMath::Max(1, CraftingOwner->GetCurrentGrindQuantity());
 	const float RequiredForThisIngredient = RequiredProgressPerUnit * Quantity;

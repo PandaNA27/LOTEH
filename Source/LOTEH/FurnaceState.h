@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "CraftingState.h"
+#include "CraftingTuningData.h"
 #include "FurnaceState.generated.h"
 
 UENUM(BlueprintType)
@@ -64,30 +65,6 @@ private:
 	void GenerateZones();
 	EFireLevel EvaluateZoneAt(float HeightPercent) const;
 
-	UPROPERTY(EditDefaultsOnly, Category = "Furnace")
-	float RiseSpeed = 40.0f;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Furnace")
-	float FallSpeed = 25.0f;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Furnace")
-	float TopMarginPercent = 10.0f;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Furnace")
-	float BottomMarginPercent = 10.0f;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Furnace")
-	FVector2D SmallZoneWidthRange = FVector2D(8.0f, 14.0f);
-
-	UPROPERTY(EditDefaultsOnly, Category = "Furnace")
-	FVector2D MediumZoneWidthRange = FVector2D(8.0f, 14.0f);
-
-	UPROPERTY(EditDefaultsOnly, Category = "Furnace")
-	FVector2D LargeZoneWidthRange = FVector2D(8.0f, 14.0f);
-
-	UPROPERTY(EditDefaultsOnly, Category = "Furnace")
-	float RequiredCraftDuration = 15.0f;
-
 	FFireZoneRange SmallZone, MidZone, HighZone;
 	float FireHeight = 0.0f;
 	bool bIsHolding = false;
@@ -95,4 +72,6 @@ private:
 	float ExternalDrainMultiplier = 1.0f;
 
 	TMap<EFireLevel, float> TimeInZone;
+
+	UCraftingTuningData* GetTuning() const;
 };

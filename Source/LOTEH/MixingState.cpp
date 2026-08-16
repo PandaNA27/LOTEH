@@ -26,7 +26,9 @@ void UMixingState::UpdateInteraction(const FVector2D& DragDelta)
 	if (Input == ECraftingDragDirection::None || Input != TargetDirection) 
 		return;
 
-	if (++CurrentMatchIndex >= RequiredDirectionMatches)
+	const int32 Required = GetRequiredDirectionMatches();
+
+	if (++CurrentMatchIndex >= Required)
 	{
 		CurrentPhase = EMixingPhase::Completed;
 		FinishState();
@@ -46,6 +48,11 @@ void UMixingState::AddStickyAgent()
 
 	CurrentPhase = EMixingPhase::DirectionMatch;
 	GenerateNextDirection();
+}
+
+int32 UMixingState::GetRequiredDirectionMatches() const
+{
+	return (CraftingOwner && CraftingOwner->GetTuningData()) ? CraftingOwner->GetTuningData()->MixingRequiredDirectionMatches : 3;
 }
 
 void UMixingState::GenerateNextDirection()

@@ -39,7 +39,7 @@ public:
 	int32 GetCurrentMatchIndex() const { return CurrentMatchIndex; }
 
 	UFUNCTION(BlueprintPure)
-	int32 GetRequiredDirectionMatches() const { return RequiredDirectionMatches; }
+	int32 GetRequiredDirectionMatches() const;
 
 	UPROPERTY(BlueprintAssignable)
 	FOnMixingDirectionChanged OnDirectionChanged;
@@ -52,9 +52,6 @@ private:
 	bool bHasStickyAgent = false; //Whether sticky agent has been added
 	
 	int32 CurrentMatchIndex = 0;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Mixing")
-	int32 RequiredDirectionMatches = 3;
 
 	ECraftingDragDirection TargetDirection = ECraftingDragDirection::None;
 };

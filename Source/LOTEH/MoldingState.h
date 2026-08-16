@@ -40,7 +40,4 @@ public:
 private:
 	EMoldingPhase CurrentPhase = EMoldingPhase::PlaceInMold;
 	float MoldingProgress = 0.0f;
-
-	UPROPERTY(EditDefaultsOnly, Category = "Molding")
-	float RequiredProgress = 100.0f;
 };
