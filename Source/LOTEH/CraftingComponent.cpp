@@ -2,7 +2,11 @@
 
 
 #include "CraftingComponent.h"
+#include "CraftingState.h"
 #include "GrindingState.h"
+#include "MixingState.h"
+#include "MoldingState.h"
+#include "FurnaceState.h"
 
 UCraftingComponent::UCraftingComponent()
 {
@@ -13,59 +17,126 @@ UCraftingComponent::UCraftingComponent()
 void UCraftingComponent::BeginPlay()
 {
 	Super::BeginPlay();
-	
+	CreateStates();
+	SetComponentTickEnabled(false);
 }
 
-void UCraftingComponent::StartCrafting(TArray<FName> Ingredients)
+void UCraftingComponent::CreateStates()
+{
+	TArray<UCraftingState*> AllStates =
+	{
+		NewObject<UGrindingState>(this),
+		NewObject<UMixingState>(this),
+		NewObject<UMoldingState>(this),
+		NewObject<UFurnaceState>(this)
+	};
+
+	for (UCraftingState* State : AllStates)
+	{
+		State->SetOwnerComponent(this);
+		State->OnStateFinished.AddDynamic(this, &UCraftingComponent::HandleStateFinished);
+		StateMap.Add(State->GetStage(), State);
+	}
+}
+
+void UCraftingComponent::StartCrafting(const TMap<FName, int32>& Ingredients)
 {
 	CurrentIngredients = Ingredients;
-
+	BuildGrindQueueFromIngredients();
+	bPowderReady = false;
 	ChangeStage(ECraftingStage::Grinding);
 }
 
 void UCraftingComponent::ChangeStage(ECraftingStage NewStage)
 {
-	CurrentStage = NewStage;
+	if (CurrentState) 
+		CurrentState->ExitState();
 
+	CurrentStage = NewStage;
+	CurrentState = StateMap.Contains(NewStage) ? StateMap[NewStage] : nullptr;
+
+	SetComponentTickEnabled(NewStage == ECraftingStage::Furnace);
+
+	if (CurrentState) 
+		CurrentState->EnterState();
+	OnCraftStageChanged.Broadcast(NewStage);
+
+	if (NewStage == ECraftingStage::Completed)
+	{
+		OnCraftFinished.Broadcast();
+	}
+}
+
+void UCraftingComponent::EnterFurnaceStage()
+{
+	ChangeStage(ECraftingStage::Furnace);
+}
+
+void UCraftingComponent::HandleStateFinished()
+{
 	switch (CurrentStage)
 	{
-	case ECraftingStage::None:
-		break;
 	case ECraftingStage::Grinding:
-		if (!GrindingState)
-		{
-			GrindingState = NewObject<UGrindingState>(this);
-			GrindingState->SetOwnerComponent(this);
-		}
-		GrindingState->EnterState();
+		SetPowderReady(true);
+		ChangeStage(ECraftingStage::Mixing);
 		break;
+
 	case ECraftingStage::Mixing:
+		ChangeStage(ECraftingStage::Molding);
 		break;
+
 	case ECraftingStage::Molding:
+		// Route through ChangeStage (instead of manually clearing CurrentState/CurrentStage)
+		// so OnCraftStageChanged(None) fires consistently — APlayerCharacter relies on that broadcast to know when to drop back into EPlayerMode::Default.
+		ChangeStage(ECraftingStage::None);
+		OnTablePhaseCompleted.Broadcast();
 		break;
+
 	case ECraftingStage::Furnace:
+		ChangeStage(ECraftingStage::Completed);
 		break;
-	case ECraftingStage::Completed:
-		break;
+
 	default:
 		break;
 	}
 }
 
-ECraftingStage UCraftingComponent::GetCurrentStage() const
-{
-	return CurrentStage;
+void UCraftingComponent::NotifyInteractionStarted() 
+{ 
+	if (CurrentState) 
+		CurrentState->StartInteraction(); 
 }
 
-void UCraftingComponent::StartGrinding()
+void UCraftingComponent::NotifyInteractionStopped() 
 {
-	ChangeStage(ECraftingStage::Grinding);
+	if (CurrentState) 
+		CurrentState->StopInteraction(); 
 }
 
-void UCraftingComponent::AddGrindingProgress(float Amount)
+void UCraftingComponent::NotifyInteractionUpdated(FVector2D DragDelta) 
+{ 
+	if (CurrentState) 
+		CurrentState->UpdateInteraction(DragDelta); 
+}
+
+void UCraftingComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
-	if (GrindingState)
+	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
+	if (CurrentState)
 	{
-		GrindingState->AddGrindingProgress(Amount);
+		CurrentState->UpdateState(DeltaTime);
 	}
+}
+
+void UCraftingComponent::BuildGrindQueueFromIngredients()
+{
+	GrindQueue.Empty();
+	GrindIndex = 0;
+	CurrentIngredients.GetKeys(GrindQueue);
+}
+
+bool UCraftingComponent::AdvanceGrindQueue()
+{
+	GrindIndex++;
+	return GrindQueue.IsValidIndex(GrindIndex);
 }

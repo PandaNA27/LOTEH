@@ -2,37 +2,51 @@
 
 
 #include "GrindingState.h"
+#include "CraftingComponent.h"
 
 void UGrindingState::EnterState()
 {
-	GrindProgress = 0.0f;
+	GrindingProgress = 0.0f;
 
 	UE_LOG(LogTemp,	Warning, TEXT("Grinding Started"));
 }
 
-
-
-void UGrindingState::UpdateState(float DeltaTime)
+void UGrindingState::UpdateInteraction(const FVector2D& DragDelta)
 {
-}
+	if (bFinished || !CraftingOwner)
+		return;
 
+	GrindingProgress += FMath::Abs(DragDelta.Y);
 
+	const int32 Quantity = FMath::Max(1, CraftingOwner->GetCurrentGrindQuantity());
+	const float RequiredForThisIngredient = RequiredProgressPerUnit * Quantity;
 
-void UGrindingState::AddGrindingProgress(float Amount)
-{
-	GrindProgress += Amount;
-	GrindProgress = FMath::Clamp(GrindProgress, 0.f, RequiredProgress);
-	UE_LOG(LogTemp, Warning, TEXT("Grinding: %.2f / %.2f"), GrindProgress, RequiredProgress);
-
-	if (IsFinished())
+	if (GrindingProgress >= RequiredForThisIngredient)
 	{
-		FinishState();
+		CraftingOwner->OnIngredientGround.Broadcast(CraftingOwner->GetCurrentGrindIngredient());
+
+		if (CraftingOwner->AdvanceGrindQueue())
+		{
+			GrindingProgress = 0.0f; // Next ingredient - stay in Grinding stage
+		}
+		else
+		{
+			FinishState(); // Every staged ingredient has been ground - move on to Mixing
+		}
 	}
 }
 
-
-
-bool UGrindingState::IsFinished() const
+float UGrindingState::GetGrindProgressFraction() const
 {
-	return GrindProgress >= RequiredProgress;
+	if (!CraftingOwner)
+		return 0.0f;
+
+	const int32 Quantity = FMath::Max(1, CraftingOwner->GetCurrentGrindQuantity());
+	const float RequiredForThisIngredient = RequiredProgressPerUnit * Quantity;
+	return RequiredForThisIngredient > 0.0f ? FMath::Clamp(GrindingProgress / RequiredForThisIngredient, 0.0f, 1.0f) : 0.0f;
+}
+
+ECraftingStage UGrindingState::GetStage() const
+{
+	return ECraftingStage::Grinding;
 }

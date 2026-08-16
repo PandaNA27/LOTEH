@@ -10,8 +10,21 @@ UENUM(BlueprintType)
 enum class EItemEffect : uint8
 {
 	None,
-	Blood,
-	Poison
+	MenstrualRegulation,
+	BloodRecovery,
+	BloodClotting,
+	RegenerateFlesh,
+	BoostEnergy,
+	RestoreQiFlow,
+	BoostImmunity,
+	RestoreBlackHair,
+	StrengthenTendonsAndBones,
+	NourishesLiverAndKisneys,
+	Detoxify,
+	Poison,
+	ClearInternalHeat,
+	CalmsMind,
+	NourishesHeart
 };
 
 UENUM(BlueprintType)
@@ -19,6 +32,7 @@ enum class EItemRarity : uint8
 {
 	Common,
 	Rare,
+	Legendary
 };
 
 UCLASS()
@@ -34,7 +48,7 @@ public:
 	FText DisplayName;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
-	EItemEffect Effect;
+	TArray<EItemEffect> Effects;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	EItemRarity Rarity;
@@ -44,4 +58,17 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	FString Description;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	UTexture2D* Icon;
+
+	// ===== Pill Condtion =====
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
+	FText FlavourName;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
+	FName SideEffectTag;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
+	int32 SingleIngredientSideEffectThreshold = 5;
 };

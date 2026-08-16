@@ -13,15 +13,16 @@ class LOTEH_API UGrindingState : public UCraftingState
 
 public:
 	virtual void EnterState() override;
-	virtual void UpdateState(float DeltaTime) override;
+	virtual void UpdateInteraction(const FVector2D& DragDelta) override;
+	virtual ECraftingStage GetStage() const override;
 
 private:
-	float GrindProgress = 0.0f;
+	float GrindingProgress = 0.0f;
 
 	UPROPERTY(EditDefaultsOnly, Category = "Grinding")
-	float RequiredProgress = 100.f;
+	float RequiredProgressPerUnit = 100.f;
 
 public:
-	void AddGrindingProgress(float Amount);
-	bool IsFinished() const;
+	UFUNCTION(BlueprintPure)
+	float GetGrindProgressFraction() const;
 };

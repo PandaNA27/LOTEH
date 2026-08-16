@@ -1,30 +1,67 @@
 // Fill out your copyright notice in the Description page of Project Settings.
 
 
-#include "MixingStage.h"
+#include "MixingState.h"
+#include "CraftingComponent.h"
 
-void UMixingStage::AddPowder()
+void UMixingState::EnterState()
 {
-    bPowderAdded = true;
+	Super::EnterState();
+
+	CurrentPhase = EMixingPhase::AddAgent;
+	bHasPowder = CraftingOwner ? CraftingOwner->IsPowderReady() : false;
+	bHasStickyAgent = false;
+	CurrentMatchIndex = 0;
+	TargetDirection = ECraftingDragDirection::None;
 }
 
-void UMixingStage::AddStickyAgent()
+void UMixingState::UpdateInteraction(const FVector2D& DragDelta)
 {
-    bStickyAdded = true;
+	if (bFinished || CurrentPhase != EMixingPhase::DirectionMatch)
+		return;
+
+	const ECraftingDragDirection Input = GetDominantDirection(DragDelta);
+
+	//Invalid move
+	if (Input == ECraftingDragDirection::None || Input != TargetDirection) 
+		return;
+
+	if (++CurrentMatchIndex >= RequiredDirectionMatches)
+	{
+		CurrentPhase = EMixingPhase::Completed;
+		FinishState();
+	}
+	else
+	{
+		GenerateNextDirection();
+	}
 }
 
-void UMixingStage::Knead(float Amount)
+void UMixingState::AddStickyAgent()
 {
-    if (!bPowderAdded)
-        return;
+	if (CurrentPhase != EMixingPhase::AddAgent)
+		return;
 
-    if (!bStickyAdded)
-        return;
+	bHasStickyAgent = true;
 
-    MixingProgress += Amount;
+	CurrentPhase = EMixingPhase::DirectionMatch;
+	GenerateNextDirection();
+}
 
-    if (MixingProgress >= RequiredProgress)
-    {
-        FinishState();
-    }
+void UMixingState::GenerateNextDirection()
+{
+	static const ECraftingDragDirection Choices[] =
+	{
+		ECraftingDragDirection::Up, 
+		ECraftingDragDirection::Down,
+		ECraftingDragDirection::Left, 
+		ECraftingDragDirection::Right
+	};
+	TargetDirection = Choices[FMath::RandRange(0, 3)];
+	OnDirectionChanged.Broadcast(TargetDirection);
+}
+
+ECraftingStage UMixingState::GetStage() const
+{
+	return ECraftingStage::Mixing;
 }

@@ -47,5 +47,5 @@ public:
 	void Interact_Implementation() override;
 	virtual void StartInteraction_Implementation() override;
 	virtual void StopInteraction_Implementation() override;
-	virtual void UpdateInteraction_Implementation(float MouseDelta) override;
+	//virtual void UpdateInteraction_Implementation(float MouseDelta) override;
 };

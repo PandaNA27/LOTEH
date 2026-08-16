@@ -1,0 +1,44 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+
+#include "MoldingState.h"
+
+void UMoldingState::EnterState()
+{
+	Super::EnterState();
+
+	CurrentPhase = EMoldingPhase::PlaceInMold;
+	MoldingProgress = 0.0f;
+}
+
+
+void UMoldingState::PlaceInMold()
+{
+	if (CurrentPhase == EMoldingPhase::PlaceInMold)
+		CurrentPhase = EMoldingPhase::CloseLid;
+}
+
+void UMoldingState::CloseLid()
+{
+	if (CurrentPhase == EMoldingPhase::CloseLid)
+		CurrentPhase = EMoldingPhase::MoldDough;
+
+}
+
+void UMoldingState::UpdateInteraction(const FVector2D& DragDelta)
+{
+	if (bFinished || CurrentPhase != EMoldingPhase::MoldDough)
+		return;
+
+	MoldingProgress += FMath::Abs(DragDelta.Y);
+	if (MoldingProgress >= RequiredProgress)
+	{
+		CurrentPhase = EMoldingPhase::Completed;
+		FinishState();
+	}
+}
+
+ECraftingStage UMoldingState::GetStage() const
+{
+	return ECraftingStage::Molding;
+}

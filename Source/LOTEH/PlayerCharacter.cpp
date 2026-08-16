@@ -11,6 +11,7 @@
 #include "PlayerInteractionComponent.h"
 #include "PlayerInventoryComponent.h"
 #include "CraftingComponent.h"
+#include "IngredientSelectionComponent.h"
 
 // Sets default values
 APlayerCharacter::APlayerCharacter()
@@ -26,6 +27,7 @@ APlayerCharacter::APlayerCharacter()
 	PlayerInteraction = CreateDefaultSubobject<UPlayerInteractionComponent>(TEXT("Interaction Component"));
 	PlayerInventory = CreateDefaultSubobject<UPlayerInventoryComponent>(TEXT("Inventory Component"));
 	CraftingComponent = CreateDefaultSubobject<UCraftingComponent>(TEXT("Crafting Component"));
+	IngredientSelection = CreateDefaultSubobject<UIngredientSelectionComponent>(TEXT("Ingredient Selection Component"));
 }
 
 void APlayerCharacter::BeginPlay()
@@ -39,6 +41,11 @@ void APlayerCharacter::BeginPlay()
 			if (IMC)
 				Subsystem->AddMappingContext(IMC, 0);
 		}
+	}
+
+	if (CraftingComponent)
+	{
+		CraftingComponent->OnCraftStageChanged.AddDynamic(this, &APlayerCharacter::HandleCraftStageChanged);
 	}
 }
 
@@ -68,8 +75,8 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 			EIC->BindAction(IA_LeftMouse, ETriggerEvent::Completed, this, &APlayerCharacter::LeftMouseReleased);
 		}
 		
-		if (IA_MouseY)
-			EIC->BindAction(IA_MouseY, ETriggerEvent::Triggered, this, &APlayerCharacter::MouseMove);
+		if (IA_MouseDelta)
+			EIC->BindAction(IA_MouseDelta, ETriggerEvent::Triggered, this, &APlayerCharacter::MouseMove);
 	}
 }
 
@@ -107,21 +114,48 @@ void APlayerCharacter::Interact()
 
 void APlayerCharacter::LeftMousePressed()
 {
+	if (CurrentMode == EPlayerMode::Crafting && CraftingComponent)
+	{
+		CraftingComponent->NotifyInteractionStarted();
+		return;
+	}
+
 	if (PlayerInteraction)
 		PlayerInteraction->LeftMousePressed();
 }
 
 void APlayerCharacter::LeftMouseReleased()
 {
+	if (CurrentMode == EPlayerMode::Crafting && CraftingComponent)
+	{
+		CraftingComponent->NotifyInteractionStopped();
+		return;
+	}
+
 	if (PlayerInteraction)
 		PlayerInteraction->LeftMouseReleased();
 }
 
 void APlayerCharacter::MouseMove(const FInputActionValue& Value)
 {
-	float MouseY = Value.Get<float>();
+	FVector2D Delta = Value.Get<FVector2D>();
+
+	if (CurrentMode == EPlayerMode::Crafting && CraftingComponent)
+	{
+		CraftingComponent->NotifyInteractionUpdated(Delta);
+		return;
+	}
+
 	if (PlayerInteraction)
-		PlayerInteraction->MouseMove(MouseY);
+		PlayerInteraction->MouseMove(Delta);
+}
+
+void APlayerCharacter::HandleCraftStageChanged(ECraftingStage NewStage)
+{
+	// None: no crafting in progress. Completed: furnace just finished baking.
+	// Both mean "give control back to normal movement".
+	const bool bCraftingActive = (NewStage != ECraftingStage::None && NewStage != ECraftingStage::Completed);
+	SetPlayerMode(bCraftingActive ? EPlayerMode::Crafting : EPlayerMode::Default);
 }
 
 void APlayerCharacter::SetPlayerMode(EPlayerMode NewMode)
@@ -130,6 +164,12 @@ void APlayerCharacter::SetPlayerMode(EPlayerMode NewMode)
 		return;
 
 	CurrentMode = NewMode;
+
+	// Pause world hover-tracing while crafting — input is routed directly to CraftingComponent instead (see LeftMousePressed/Released/MouseMove/Interact above).
+	if (PlayerInteraction)
+	{
+		PlayerInteraction->SetInteractionPaused(CurrentMode == EPlayerMode::Crafting);
+	}
 }
 
 EPlayerMode APlayerCharacter::GetPlayerMode() const

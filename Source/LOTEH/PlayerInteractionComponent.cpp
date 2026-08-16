@@ -5,7 +5,10 @@
 #include "Camera/CameraComponent.h"
 #include "DrawDebugHelpers.h"
 #include "GameFramework/Actor.h"
+#include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
 #include "InteractableInterface.h"
+#include "Kismet/GameplayStatics.h"
 
 UPlayerInteractionComponent::UPlayerInteractionComponent()
 {
@@ -29,11 +32,51 @@ void UPlayerInteractionComponent::TickComponent(float DeltaTime, ELevelTick Tick
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
+	// While inside a crafting session, nothing world-space needs to be hovered — 
+	// Input is routed directly to UCraftingComponent by APlayerCharacter instead. See SetInteractionPaused.
+	if (bInteractionPaused)
+	{
+		return;
+	}
+	
 	PerformLineTrace();
+}
+
+void UPlayerInteractionComponent::SetInteractionPaused(bool bPaused)
+{
+	if (bInteractionPaused == bPaused)
+		return;
+
+	bInteractionPaused = bPaused;
+
+	if (bInteractionPaused && CurrentInteractActor)
+	{
+		// Clear any stale hover target/highlight so nothing stays "highlighted" while paused.
+		CurrentInteractActor = nullptr;
+		OnHoverTargetChanged.Broadcast(nullptr);
+	}
+}
+
+bool UPlayerInteractionComponent::GetActiveCameraView(FVector& OutLocation, FRotator& OutRotation) const
+{
+	APlayerController* PC = GetOwner() ? Cast<APlayerController>(GetOwner()->GetInstigatorController()) : nullptr;
+	if (!PC || !PC->PlayerCameraManager)
+	{
+		return false;
+	}
+
+	// PlayerCameraManager always reflects whatever is actually being rendered right now, regardless of which actor is the current ViewTarget (player camera, a crafting-focus camera, etc). 
+	// Using this instead of a cached UCameraComponent* keeps trace/deprojection correct across camera transitions.
+	OutLocation = PC->PlayerCameraManager->GetCameraLocation();
+	OutRotation = PC->PlayerCameraManager->GetCameraRotation();
+	return true;
 }
 
 void UPlayerInteractionComponent::Interact()
 {
+	UE_LOG(LogTemp, Warning, TEXT("Interact() called, CurrentInteractActor=%s"), 
+		CurrentInteractActor ? *CurrentInteractActor->GetName() : TEXT("NULL"));
+
 	if (!CurrentInteractActor)
 		return;
 	if (CurrentInteractActor->Implements<UInteractableInterface>())
@@ -59,10 +102,10 @@ void UPlayerInteractionComponent::LeftMouseReleased()
 		IInteractableInterface::Execute_StopInteraction(CurrentInteractActor);
 	}
 }
-void UPlayerInteractionComponent::MouseMove(float Delta)
+
+void UPlayerInteractionComponent::MouseMove(FVector2D Delta)
 {
-	if (!CurrentInteractActor)
-		return;
+	if (!CurrentInteractActor) return;
 	if (CurrentInteractActor->Implements<UInteractableInterface>())
 	{
 		IInteractableInterface::Execute_UpdateInteraction(CurrentInteractActor, Delta);
@@ -71,11 +114,15 @@ void UPlayerInteractionComponent::MouseMove(float Delta)
 
 void UPlayerInteractionComponent::PerformLineTrace()
 {
-	if (!PlayerCamera)
+	FVector start;
+	FRotator rotation;
+
+	if (!GetActiveCameraView(start, rotation))
 		return;
 
-	FVector start = PlayerCamera->GetComponentLocation();
-	FVector end = start + PlayerCamera->GetForwardVector() * interactionDistance;
+	AActor* PreviousInteractActor = CurrentInteractActor;
+
+	FVector end = start + rotation.Vector() * interactionDistance;
 
 	FHitResult hit;
 	FCollisionQueryParams params;
@@ -89,22 +136,20 @@ void UPlayerInteractionComponent::PerformLineTrace()
 	{
 		AActor* HitActor = hit.GetActor();
 
-
 		if (HitActor)
 		{
-			//UE_LOG(LogTemp, Warning, TEXT("Hit Actor: %s, Implements Interface: %d"),*HitActor->GetName(), HitActor->Implements<UInteractableInterface>());
-
 			if (HitActor->Implements<UInteractableInterface>())
 			{
 				CurrentInteractActor = HitActor;
-
-				// Later:
-				// Show "Press E"
 			}
 		}
+	}
+
+	if (CurrentInteractActor != PreviousInteractActor)
+	{
+		OnHoverTargetChanged.Broadcast(CurrentInteractActor);
 	}
 
 	//DrawDebugLine(GetWorld(), start, end, hitObject ? FColor::Green : FColor::Red, false, 0.0f, 0, 1.0f);
 
 }
-

@@ -4,21 +4,57 @@
 
 #include "CoreMinimal.h"
 #include "CraftingState.h"
-#include "MixingStage.generated.h"
+#include "MixingState.generated.h"
 
-class UMixingState : public UCraftingState
+UENUM()
+enum class EMixingPhase : uint8
 {
+	AddAgent,
+	DirectionMatch,
+	Completed
+};
+
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnMixingDirectionChanged, ECraftingDragDirection, TargetDirection);
+
+UCLASS()
+class LOTEH_API UMixingState : public UCraftingState
+{
+	GENERATED_BODY()
+	
+public:
+	virtual void EnterState() override;
+	virtual void UpdateInteraction(const FVector2D& DragDelta) override;
+	virtual ECraftingStage GetStage() const override;
+
+	UFUNCTION(BlueprintCallable)
+	void AddStickyAgent();
+
+	UFUNCTION(BlueprintPure)
+	EMixingPhase GetCurrentPhase() const { return CurrentPhase; }
+
+	UFUNCTION(BlueprintPure)
+	ECraftingDragDirection GetTargetDirection() const { return TargetDirection; }
+
+	UFUNCTION(BlueprintPure)
+	int32 GetCurrentMatchIndex() const { return CurrentMatchIndex; }
+
+	UFUNCTION(BlueprintPure)
+	int32 GetRequiredDirectionMatches() const { return RequiredDirectionMatches; }
+
+	UPROPERTY(BlueprintAssignable)
+	FOnMixingDirectionChanged OnDirectionChanged;
 
 private:
-    bool isPowderAdded = false;
-    bool isStickyAdded = false;
-    float MixingProgress = 0;
+	void GenerateNextDirection();
 
-    UPROPERTY(EditDefaultsOnly, Category = "Mixing")
-    float RequiredProgress = 100.f;
+	EMixingPhase CurrentPhase = EMixingPhase::AddAgent;
+	bool bHasPowder = false; //Whether ingredients' powder has been added into the mixing bowl
+	bool bHasStickyAgent = false; //Whether sticky agent has been added
+	
+	int32 CurrentMatchIndex = 0;
 
-public:
-    void AddPowder();
-    void AddStickyAgent();
-    void Knead(float Amount);
+	UPROPERTY(EditDefaultsOnly, Category = "Mixing")
+	int32 RequiredDirectionMatches = 3;
+
+	ECraftingDragDirection TargetDirection = ECraftingDragDirection::None;
 };

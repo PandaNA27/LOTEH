@@ -36,6 +36,9 @@ private:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Drawer", meta = (AllowPrivateAccess = "true"))
 	UItemData* DrawerItem;
 
+	UPROPERTY(EditAnywhere, Category = "Drawer")
+	int32 InitialStock = 0;
+
 	UPROPERTY(EditAnywhere, Category="Drawer")
 	bool IsOpen;
 
@@ -44,12 +47,15 @@ private:
 
 public:
 	virtual void Interact_Implementation() override;
-
+	virtual FText GetInteractionText_Implementation() override;
 	void OpenDrawer();
 	void CloseDrawer();
 
 	UFUNCTION(BlueprintCallable, Category = "Drawer")
 	bool IsDrawerOpen() const;
+
+	UFUNCTION(BlueprintCallable, Category = "Drawer")
+	UStorageComponent* GetStorageComponent() const;
 
 	UPROPERTY(BlueprintAssignable, Category = "Drawer")
 	FOnDrawerOpened OnDrawerOpened;
@@ -59,4 +65,7 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Drawer_Secret")
 	FOnSecretMechanismTriggered OnSecretMechanismTriggered;
+
+	UFUNCTION(BlueprintPure, Category = "Drawer")
+	FName GetIngredientID() const;
 };

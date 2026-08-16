@@ -1,0 +1,96 @@
+// Fill out your copyright notice in the Description page of Project Settings.
+
+
+#include "CraftingTableActor.h"
+#include "Components/StaticMeshComponent.h"
+#include "CraftingComponent.h"
+#include "IngredientSelectionComponent.h"
+#include "CraftingFixtureActor.h"
+
+ACraftingTableActor::ACraftingTableActor()
+{
+	PrimaryActorTick.bCanEverTick = false;
+	TableMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("TableMesh"));
+	SetRootComponent(TableMesh);
+}
+
+void ACraftingTableActor::BeginPlay()
+{
+	Super::BeginPlay();
+
+	if (APlayerController* PC = GetWorld()->GetFirstPlayerController())
+	{
+		if (AActor* Player = PC->GetPawn())
+		{
+			Crafting = Player->FindComponentByClass<UCraftingComponent>();
+			Selection = Player->FindComponentByClass<UIngredientSelectionComponent>();
+		}
+	}
+
+	if (Crafting)
+	{
+		Crafting->OnTablePhaseCompleted.AddDynamic(this, &ACraftingTableActor::HandleTablePhaseCompleted);
+		Crafting->OnCraftStageChanged.AddDynamic(this, &ACraftingTableActor::HandleCraftStageChanged);
+	}
+}
+
+ACraftingFixtureActor* ACraftingTableActor::GetFixtureForStage(ECraftingStage Stage) const
+{
+	for (ACraftingFixtureActor* Fixture : OrderedFixtures)
+	{
+		if (Fixture && Fixture->GetAssociatedStage() == Stage)
+		{
+			return Fixture;
+		}
+	}
+	return nullptr;
+}
+
+void ACraftingTableActor::Interact_Implementation()
+{
+	UE_LOG(LogTemp, Warning, TEXT("[Table] Interact called. Crafting=%d bSessionActive=%d Stage=%d"), Crafting != nullptr, bSessionActive, Crafting ? (int32)Crafting->GetCurrentStage() : -1);
+	
+	if (!Crafting || bSessionActive)
+			return;
+
+	if (Crafting->GetCurrentStage() != ECraftingStage::None)
+		return;
+
+	//TMap<FName, int32> Ingredients = Selection ? Selection->GetConfirmedIngredients() : TMap<FName, int32>();
+	/*if (Ingredients.Num() == 0)
+		return;*/
+
+	if (!Selection || !Selection->ConfirmForCrafting())
+		return;
+
+	Crafting->StartCrafting(Selection->GetConfirmedCraftingIngredients());
+	bSessionActive = true;
+
+	UE_LOG(LogTemp, Warning, TEXT("[Table] StartCrafting called, broadcasting OnTableSessionStarted"));
+	OnTableSessionStarted.Broadcast();
+}
+
+void ACraftingTableActor::HandleTablePhaseCompleted()
+{
+	//After molding stage end, return to WASD movement
+	bSessionActive = false;
+	CurrentFixture = nullptr;
+	OnTableSessionEnded.Broadcast();
+}
+
+void ACraftingTableActor::HandleCraftStageChanged(ECraftingStage NewStage)
+{
+	if (NewStage != ECraftingStage::Grinding && NewStage != ECraftingStage::Mixing && NewStage != ECraftingStage::Molding)
+		return;
+
+	ACraftingFixtureActor* PreviousFixture = CurrentFixture;
+	ACraftingFixtureActor* NewFixture = GetFixtureForStage(NewStage);
+
+	if (PreviousFixture)
+	{
+		PreviousFixture->OnStageCompleted();
+	}
+
+	CurrentFixture = NewFixture;
+	OnCameraTransitionRequested.Broadcast(PreviousFixture, NewFixture);
+}

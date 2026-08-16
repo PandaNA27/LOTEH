@@ -8,6 +8,8 @@
 
 class UCameraComponent;
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnHoverTargetChanged, AActor*, NewTarget);
+
 UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
 class LOTEH_API UPlayerInteractionComponent : public UActorComponent
 {
@@ -25,10 +27,21 @@ public:
 	void Interact(); //Called by player when pressing 'E'
 	void LeftMousePressed();
 	void LeftMouseReleased();
-	void MouseMove(float MouseY);
+	void MouseMove(FVector2D Delta);
+
+	UFUNCTION(BlueprintCallable)
+	void SetInteractionPaused(bool bPaused);
+
+	UFUNCTION(BlueprintPure)
+	bool IsInteractionPaused() const { return bInteractionPaused; }
+
+	UPROPERTY(BlueprintAssignable)
+	FOnHoverTargetChanged OnHoverTargetChanged;
 
 private:
 	void PerformLineTrace(); //Detect what object is infront of player
+
+	bool GetActiveCameraView(FVector& OutLocation, FRotator& OutRotation) const;
 
 	UPROPERTY()
 	UCameraComponent* PlayerCamera; //Camera used for line trace
@@ -38,5 +51,6 @@ private:
 
 	UPROPERTY(EditAnywhere, Category = "Interaction")
 	float interactionDistance = 100.f;
-	bool canInteract = false;
+
+	bool bInteractionPaused = false;
 };

@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "StorageComponent.h"
 #include "PlayerInventoryComponent.generated.h"
 
 
@@ -24,5 +25,24 @@ public:
 	// Called every frame
 	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
+private:
+	UPROPERTY(EditAnywhere, Category = "Inventory")
+	int32 MaxSlots = 5; //Max number of ingredient slots player can carry
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Inventory" , meta = (AllowPrivateAccess = "true"))
+	TArray<FStorageSlot> InventorySlots;
+
+public:
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	bool AddItem(FName ItemID, int32 Amount);
+
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	bool RemoveItem(FName ItemID, int32 Amount);
+
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	int32 GetItemQuantity(FName ItemID) const;
+
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	TArray<FStorageSlot> GetInventorySlots() const;
 		
 };

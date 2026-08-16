@@ -4,58 +4,123 @@
 
 #include "CoreMinimal.h"
 #include "Components/ActorComponent.h"
+#include "CraftingStage.h"
 #include "CraftingComponent.generated.h"
 
-UENUM(BlueprintType)
-enum class ECraftingStage : uint8
-{
-	None,
-	Grinding,
-	Mixing,
-	Molding,
-	Furnace,
-	Completed
-};
-
 class UCraftingState;
-class UGrindingState;
+//class URecipeData;
 
-UCLASS( ClassGroup=(Custom), meta=(BlueprintSpawnableComponent) )
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCraftStageChanged, ECraftingStage, NewStage);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCraftFinished);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTablePhaseCompleted);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnIngredientGround, FName, GroundIngredient);
+
+UCLASS(ClassGroup = (Custom), meta = (BlueprintSpawnableComponent))
 class LOTEH_API UCraftingComponent : public UActorComponent
 {
 	GENERATED_BODY()
 
 public:
 	UCraftingComponent();
+	virtual void TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction) override;
 
 protected:
 	virtual void BeginPlay() override;
 
 private:
-	UPROPERTY(BlueprintReadOnly, meta = (AllowPrivateAccess = "true"))
-	ECraftingStage CurrentStage;
+	UPROPERTY()
+	UCraftingState* CurrentState = nullptr;
 
 	UPROPERTY()
-	TArray<FName> CurrentIngredients;
+	TMap<ECraftingStage, UCraftingState*> StateMap;
 
 	UPROPERTY()
-	UCraftingState* CurrentState;
+	ECraftingStage CurrentStage = ECraftingStage::None;
 
-	// Grinding State
 	UPROPERTY()
-	UGrindingState* GrindingState;
+	TMap<FName, int32> CurrentIngredients; //Selected ingredients'id and amount before crafting starts
 
-public:	
+	bool bPowderReady = false; //Result from grinding stage
+
+	void CreateStates();
+
+	UFUNCTION()
+	void HandleStateFinished();
+
+	UPROPERTY()
+	TArray<FName> GrindQueue;
+
+	UPROPERTY()
+	int32 GrindIndex = 0;
+
+	void BuildGrindQueueFromIngredients();
+
+public:
 	UFUNCTION(BlueprintCallable)
-	void StartCrafting(TArray<FName> Ingredients);
-
+	void StartCrafting(const TMap<FName, int32>& Ingredients);
+	
+	UFUNCTION(BlueprintCallable)
 	void ChangeStage(ECraftingStage NewStage);
+	
+	UFUNCTION(BlueprintCallable) 
+	void EnterFurnaceStage();
 
 	UFUNCTION(BlueprintCallable)
-	ECraftingStage GetCurrentStage() const;
+	void NotifyInteractionStarted();
+	UFUNCTION(BlueprintCallable)
+	void NotifyInteractionStopped();
+	UFUNCTION(BlueprintCallable)
+	void NotifyInteractionUpdated(FVector2D DragDelta);
 
 	UFUNCTION(BlueprintCallable)
-	void StartGrinding();
+	ECraftingStage GetCurrentStage() const 
+	{ 
+		return CurrentStage; 
+	}
+	UFUNCTION(BlueprintCallable)
+	UCraftingState* GetCurrentState() const 
+	{ 
+		return CurrentState; 
+	}
 
-	void AddGrindingProgress(float Amount);
+	UFUNCTION(BlueprintCallable)
+	const TMap<FName, int32>& GetIngredients() const
+	{
+		return CurrentIngredients;
+	}
+
+	UFUNCTION(BlueprintPure) 
+	bool IsPowderReady() const 
+	{ 
+		return bPowderReady; 
+	}
+	void SetPowderReady(bool bReady) { bPowderReady = bReady; }
+
+	UPROPERTY(BlueprintAssignable)
+	FOnCraftStageChanged OnCraftStageChanged;
+
+	UPROPERTY(BlueprintAssignable)
+	FOnCraftFinished OnCraftFinished;
+
+	UPROPERTY(BlueprintAssignable) 
+	FOnTablePhaseCompleted OnTablePhaseCompleted;
+
+	UFUNCTION(BlueprintPure)
+	FName GetCurrentGrindIngredient() const
+	{
+		return GrindQueue.IsValidIndex(GrindIndex) ? GrindQueue[GrindIndex] : NAME_None;
+	}
+
+	UFUNCTION(BlueprintPure)
+	int32 GetCurrentGrindQuantity() const
+	{
+		const int32* Qty = CurrentIngredients.Find(GetCurrentGrindIngredient());
+		return Qty ? *Qty : 0;
+	}
+
+	// Moves to the next ingredient in the grind queue. Returns true if there is one, false if the queue is finished.
+	bool AdvanceGrindQueue();
+
+	UPROPERTY(BlueprintAssignable)
+	FOnIngredientGround OnIngredientGround;
 };

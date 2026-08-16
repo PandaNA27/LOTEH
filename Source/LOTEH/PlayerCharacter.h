@@ -5,19 +5,16 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 #include "InputActionValue.h"
+#include "CraftingStage.h"
 #include "PlayerCharacter.generated.h"
 
 UENUM(BlueprintType)
 enum class EPlayerMode : uint8
 {
 	Default UMETA(DisplayName = "Default"),
-
 	DrawerSelection UMETA(DisplayName = "Drawer Selection"),
-
 	Crafting UMETA(DisplayName = "Crafting"),
-
 	Dialogue UMETA(DisplayName = "Dialogue"),
-
 	Pause UMETA(DisplayName = "Pause")
 };
 
@@ -28,6 +25,7 @@ class UCameraComponent;
 class UPlayerInteractionComponent;
 class UPlayerInventoryComponent;
 class UCraftingComponent;
+class UIngredientSelectionComponent;
 
 UCLASS()
 class LOTEH_API APlayerCharacter : public ACharacter
@@ -68,7 +66,10 @@ protected:
 	UInputAction* IA_LeftMouse;
 
 	UPROPERTY(EditAnywhere, Category = "Input")
-	UInputAction* IA_MouseY;
+	UInputAction* IA_MouseDelta;
+
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly)
+	UIngredientSelectionComponent* IngredientSelection;
 
 	void Move(const FInputActionValue& Value);
 	void Look(const FInputActionValue& Value);
@@ -78,11 +79,11 @@ protected:
 	void LeftMouseReleased();
 	void MouseMove(const FInputActionValue& Value);
 
-public:	
-	// Called every frame
-	virtual void Tick(float DeltaTime) override;
+	UFUNCTION()
+	void HandleCraftStageChanged(ECraftingStage NewStage);
 
-	// Called to bind functionality to input
+public:
+	virtual void Tick(float DeltaTime) override;
 	virtual void SetupPlayerInputComponent(class UInputComponent* PlayerInputComponent) override;
 
 	void SetPlayerMode(EPlayerMode NewMode);
