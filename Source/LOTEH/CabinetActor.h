@@ -67,6 +67,12 @@ private:
 	UPROPERTY(VisibleAnywhere, Category = "Cabinet")
 	bool IsCabinetOpen = false; //Triggered only if drawer's isSecretMechanism is true, otherwise default value is false for all of the normal drawers
 
+	UPROPERTY(VisibleAnywhere)
+	class USphereComponent* ProximitySphere;
+
+	UFUNCTION()
+	void HandleProximityOverlap(UPrimitiveComponent* OverlappedComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult);
+
 public:
 	UPROPERTY(BlueprintAssignable)
 	FOnCabinetInteracted OnCabinetInteracted;

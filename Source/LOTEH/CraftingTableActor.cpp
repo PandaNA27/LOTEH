@@ -6,6 +6,7 @@
 #include "CraftingComponent.h"
 #include "IngredientSelectionComponent.h"
 #include "CraftingFixtureActor.h"
+#include "TutorialManagerSubsystem.h"
 
 ACraftingTableActor::ACraftingTableActor()
 {
@@ -68,6 +69,14 @@ void ACraftingTableActor::Interact_Implementation()
 
 	UE_LOG(LogTemp, Warning, TEXT("[Table] StartCrafting called, broadcasting OnTableSessionStarted"));
 	OnTableSessionStarted.Broadcast();
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UTutorialManagerSubsystem* Tutorial = GI->GetSubsystem<UTutorialManagerSubsystem>())
+		{
+			Tutorial->NotifyAction(FName("TableOpened"));
+		}
+	}
 }
 
 void ACraftingTableActor::HandleTablePhaseCompleted()

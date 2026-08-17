@@ -12,6 +12,7 @@
 #include "PlayerInventoryComponent.h"
 #include "CraftingComponent.h"
 #include "IngredientSelectionComponent.h"
+#include "TutorialManagerSubsystem.h"
 
 // Sets default values
 APlayerCharacter::APlayerCharacter()
@@ -93,6 +94,13 @@ void APlayerCharacter::Move(const FInputActionValue& Value)
 	AddMovementInput(FRotationMatrix(yawRotation).GetUnitAxis(EAxis::X), movementVector.Y);
 	AddMovementInput(FRotationMatrix(yawRotation).GetUnitAxis(EAxis::Y), movementVector.X);
 
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UTutorialManagerSubsystem* Tutorial = GI->GetSubsystem<UTutorialManagerSubsystem>())
+		{
+			Tutorial->NotifyAction(FName("PlayerMoved"));
+		}
+	}
 }
 
 void APlayerCharacter::Look(const FInputActionValue& Value)
@@ -104,6 +112,14 @@ void APlayerCharacter::Look(const FInputActionValue& Value)
 
 	AddControllerYawInput(lookAxisVector.X);
 	AddControllerPitchInput(-lookAxisVector.Y);
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UTutorialManagerSubsystem* Tutorial = GI->GetSubsystem<UTutorialManagerSubsystem>())
+		{
+			Tutorial->NotifyAction(FName("MouseMoved"));
+		}
+	}
 }
 
 void APlayerCharacter::Interact()
