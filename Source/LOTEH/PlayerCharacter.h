@@ -15,6 +15,7 @@ enum class EPlayerMode : uint8
 	DrawerSelection UMETA(DisplayName = "Drawer Selection"),
 	Crafting UMETA(DisplayName = "Crafting"),
 	Dialogue UMETA(DisplayName = "Dialogue"),
+	Journal UMETA(DisplayName = "Journal"),
 	Pause UMETA(DisplayName = "Pause")
 };
 
@@ -89,7 +90,14 @@ public:
 	void SetPlayerMode(EPlayerMode NewMode);
 	EPlayerMode GetPlayerMode() const;
 
+	UFUNCTION(BlueprintCallable)
+	void RegisterMenuOpened(EPlayerMode Mode);
+
+	UFUNCTION(BlueprintCallable)
+	void RegisterMenuClosed();
 private:
 	UPROPERTY(VisibleAnywhere)
 	EPlayerMode CurrentMode = EPlayerMode::Default;
+	int32 OpenMenuCount = 0;
+
 };

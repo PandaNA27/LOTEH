@@ -5,6 +5,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "StorageComponent.h"
 #include "ItemData.h"
+#include "TutorialManagerSubsystem.h"
 
 ADrawerActor::ADrawerActor()
 {
@@ -46,6 +47,14 @@ void ADrawerActor::OpenDrawer()
 
 	IsOpen = true;
 	OnDrawerOpened.Broadcast(this);
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UTutorialManagerSubsystem* Tutorial = GI->GetSubsystem<UTutorialManagerSubsystem>())
+		{
+			Tutorial->NotifyAction(FName("IngredientTaken"));
+		}
+	}
 }
 
 void ADrawerActor::CloseDrawer()

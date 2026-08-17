@@ -5,6 +5,8 @@
 #include "Components/StaticMeshComponent.h"
 #include "DrawerActor.h"
 #include "ShopIngredientRegistrySubsystem.h"
+#include "TutorialManagerSubsystem.h"
+#include "Components/SphereComponent.h"
 
 ACabinetActor::ACabinetActor()
 {
@@ -12,6 +14,13 @@ ACabinetActor::ACabinetActor()
 
 	CabinetMesh = CreateDefaultSubobject<UStaticMeshComponent>(TEXT("Cabinet Mesh"));
 	SetRootComponent(CabinetMesh);
+
+	ProximitySphere = CreateDefaultSubobject<USphereComponent>(TEXT("ProximitySphere"));
+	ProximitySphere->SetupAttachment(RootComponent);
+	ProximitySphere->SetSphereRadius(200.f);
+	ProximitySphere->SetCollisionEnabled(ECollisionEnabled::QueryOnly);
+	ProximitySphere->SetCollisionResponseToAllChannels(ECR_Ignore);
+	ProximitySphere->SetCollisionResponseToChannel(ECC_Pawn, ECR_Overlap);
 }
 
 void ACabinetActor::BeginPlay()
@@ -33,6 +42,11 @@ void ACabinetActor::BeginPlay()
 				Registry->RegisterDrawer(Drawer->GetIngredientID(), Drawer);
 			}
 		}
+
+		if (ProximitySphere)
+		{
+			ProximitySphere->OnComponentBeginOverlap.AddDynamic(this, &ACabinetActor::HandleProximityOverlap);
+		}
 	}
 }
 
@@ -44,6 +58,14 @@ TArray<ADrawerActor*> ACabinetActor::GetDrawers() const
 void ACabinetActor::Interact_Implementation()
 {
 	OnCabinetInteracted.Broadcast(this);
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UTutorialManagerSubsystem* Tutorial = GI->GetSubsystem<UTutorialManagerSubsystem>())
+		{
+			Tutorial->NotifyAction(FName("CabinetOpened"));
+		}
+	}
 }
 
 void ACabinetActor::ShowDrawerForIngredient(FName IngredientID)
@@ -106,4 +128,18 @@ void ACabinetActor::CloseCurrentDrawer()
 FText ACabinetActor::GetInteractionText_Implementation()
 {
 	return FText::FromString(TEXT("Press E to Interact"));
+}
+
+void ACabinetActor::HandleProximityOverlap(UPrimitiveComponent* OverlappedComp, AActor* OtherActor, UPrimitiveComponent* OtherComp, int32 OtherBodyIndex, bool bFromSweep, const FHitResult& SweepResult)
+{
+	if (!OtherActor || !OtherActor->IsA(APawn::StaticClass()))
+		return;
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UTutorialManagerSubsystem* Tutorial = GI->GetSubsystem<UTutorialManagerSubsystem>())
+		{
+			Tutorial->NotifyAction(FName("NearCabinet"));
+		}
+	}
 }

@@ -12,6 +12,7 @@
 #include "PlayerInventoryComponent.h"
 #include "CraftingComponent.h"
 #include "IngredientSelectionComponent.h"
+#include "TutorialManagerSubsystem.h"
 
 // Sets default values
 APlayerCharacter::APlayerCharacter()
@@ -82,7 +83,7 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 
 void APlayerCharacter::Move(const FInputActionValue& Value)
 {
-	if (!Controller)
+	if (!Controller || CurrentMode != EPlayerMode::Default)
 		return;
 
 	FVector2D movementVector = Value.Get<FVector2D>();
@@ -93,17 +94,32 @@ void APlayerCharacter::Move(const FInputActionValue& Value)
 	AddMovementInput(FRotationMatrix(yawRotation).GetUnitAxis(EAxis::X), movementVector.Y);
 	AddMovementInput(FRotationMatrix(yawRotation).GetUnitAxis(EAxis::Y), movementVector.X);
 
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UTutorialManagerSubsystem* Tutorial = GI->GetSubsystem<UTutorialManagerSubsystem>())
+		{
+			Tutorial->NotifyAction(FName("PlayerMoved"));
+		}
+	}
 }
 
 void APlayerCharacter::Look(const FInputActionValue& Value)
 {
-	if (!Controller)
+	if (!Controller || CurrentMode != EPlayerMode::Default)
 		return;
 
 	FVector2D lookAxisVector = Value.Get<FVector2D>();
 
 	AddControllerYawInput(lookAxisVector.X);
 	AddControllerPitchInput(-lookAxisVector.Y);
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UTutorialManagerSubsystem* Tutorial = GI->GetSubsystem<UTutorialManagerSubsystem>())
+		{
+			Tutorial->NotifyAction(FName("MouseMoved"));
+		}
+	}
 }
 
 void APlayerCharacter::Interact()
@@ -175,5 +191,36 @@ void APlayerCharacter::SetPlayerMode(EPlayerMode NewMode)
 EPlayerMode APlayerCharacter::GetPlayerMode() const
 {
 	return CurrentMode;
+}
+
+void APlayerCharacter::RegisterMenuOpened(EPlayerMode Mode)
+{
+	OpenMenuCount++;
+	SetPlayerMode(Mode);
+
+	if (APlayerController* PC = Cast<APlayerController>(GetController()))
+	{
+		PC->SetShowMouseCursor(true);
+		FInputModeGameAndUI InputMode;
+		InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+		PC->SetInputMode(InputMode);
+	}
+}
+
+void APlayerCharacter::RegisterMenuClosed()
+{
+	OpenMenuCount = FMath::Max(0, OpenMenuCount - 1);
+
+	if (OpenMenuCount == 0)
+	{
+		SetPlayerMode(EPlayerMode::Default);
+
+		if (APlayerController* PC = Cast<APlayerController>(GetController()))
+		{
+			PC->SetShowMouseCursor(false);
+			FInputModeGameOnly InputMode;
+			PC->SetInputMode(InputMode);
+		}
+	}
 }
 
