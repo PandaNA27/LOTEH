@@ -51,7 +51,7 @@ private:
 	TArray<FName> GrindQueue;
 
 	UPROPERTY()
-	int32 GrindIndex = 0;
+	FName CurrentGrindIngredient = NAME_None;
 
 	void BuildGrindQueueFromIngredients();
 
@@ -105,7 +105,7 @@ public:
 	UPROPERTY(BlueprintAssignable)
 	FOnTablePhaseCompleted OnTablePhaseCompleted;
 
-	UFUNCTION(BlueprintPure)
+	/*UFUNCTION(BlueprintPure)
 	FName GetCurrentGrindIngredient() const
 	{
 		return GrindQueue.IsValidIndex(GrindIndex) ? GrindQueue[GrindIndex] : NAME_None;
@@ -116,9 +116,20 @@ public:
 	{
 		const int32* Qty = CurrentIngredients.Find(GetCurrentGrindIngredient());
 		return Qty ? *Qty : 0;
-	}
+	}*/
 
-	// Moves to the next ingredient in the grind queue. Returns true if there is one, false if the queue is finished.
+	UFUNCTION(BlueprintCallable, Category = "Crafting")
+	void SetCurrentGrindIngredient(FName IngredientID);
+
+	UFUNCTION(BlueprintPure, Category = "Crafting")
+	FName GetCurrentGrindIngredient() const { return CurrentGrindIngredient; }
+
+	UFUNCTION(BlueprintPure, Category = "Crafting")
+	TArray<FName> GetRemainingGrindIngredients() const { return GrindQueue; }
+
+	UFUNCTION(BlueprintPure, Category = "Crafting")
+	int32 GetCurrentGrindQuantity() const;
+
 	bool AdvanceGrindQueue();
 
 	UPROPERTY(BlueprintAssignable)

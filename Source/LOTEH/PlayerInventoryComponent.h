@@ -44,5 +44,7 @@ public:
 
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
 	TArray<FStorageSlot> GetInventorySlots() const;
-		
+	
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	TMap<FName, int32> GetInventoryAsMap() const;
 };

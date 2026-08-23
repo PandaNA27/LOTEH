@@ -131,12 +131,27 @@ void UCraftingComponent::TickComponent(float DeltaTime, ELevelTick TickType, FAc
 void UCraftingComponent::BuildGrindQueueFromIngredients()
 {
 	GrindQueue.Empty();
-	GrindIndex = 0;
+	CurrentGrindIngredient = NAME_None;
 	CurrentIngredients.GetKeys(GrindQueue);
+}
+
+void UCraftingComponent::SetCurrentGrindIngredient(FName IngredientID)
+{
+	if (GrindQueue.Contains(IngredientID))
+	{
+		CurrentGrindIngredient = IngredientID;
+	}
+}
+
+int32 UCraftingComponent::GetCurrentGrindQuantity() const
+{
+	const int32* Qty = CurrentIngredients.Find(CurrentGrindIngredient);
+	return Qty ? *Qty : 0;
 }
 
 bool UCraftingComponent::AdvanceGrindQueue()
 {
-	GrindIndex++;
-	return GrindQueue.IsValidIndex(GrindIndex);
+	GrindQueue.Remove(CurrentGrindIngredient);
+	CurrentGrindIngredient = NAME_None;
+	return GrindQueue.Num() > 0;
 }

@@ -7,6 +7,7 @@
 #include "IngredientSelectionComponent.h"
 #include "CraftingFixtureActor.h"
 #include "TutorialManagerSubsystem.h"
+#include "PlayerInventoryComponent.h"
 
 ACraftingTableActor::ACraftingTableActor()
 {
@@ -61,10 +62,29 @@ void ACraftingTableActor::Interact_Implementation()
 	/*if (Ingredients.Num() == 0)
 		return;*/
 
-	if (!Selection || !Selection->ConfirmForCrafting())
+	/*if (!Selection || !Selection->ConfirmForCrafting())
 		return;
 
-	Crafting->StartCrafting(Selection->GetConfirmedCraftingIngredients());
+	Crafting->StartCrafting(Selection->GetConfirmedCraftingIngredients());*/
+
+	AActor* Player = GetWorld()->GetFirstPlayerController() ? GetWorld()->GetFirstPlayerController()->GetPawn() : nullptr;
+	if (!Player)
+		return;
+
+	UPlayerInventoryComponent* Inventory = Player->FindComponentByClass<UPlayerInventoryComponent>();
+	if (!Inventory)
+		return;
+
+	const TMap<FName, int32> Ingredients = Inventory->GetInventoryAsMap();
+
+	if (Ingredients.Num() == 0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Table] No ingredients in inventory"));
+		return;
+	}
+
+	Crafting->StartCrafting(Ingredients);
+
 	bSessionActive = true;
 
 	UE_LOG(LogTemp, Warning, TEXT("[Table] StartCrafting called, broadcasting OnTableSessionStarted"));
