@@ -16,6 +16,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Grinding")
 	float GrindingRequiredProgressPerUnit = 100.f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Grinding")
+	int32 GrindingRequiredStrokesPerUnit = 3;
 	// --- Mixing ---
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mixing")
 	int32 MixingRequiredDirectionMatches = 3;

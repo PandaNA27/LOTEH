@@ -17,7 +17,10 @@ public:
 	virtual ECraftingStage GetStage() const override;
 
 private:
-	float GrindingProgress = 0.0f;
+	//float GrindingProgress = 0.0f;
+
+	float LastDirection = 0.0f;
+	int32 StrokeCount = 0;
 
 public:
 	UFUNCTION(BlueprintPure)

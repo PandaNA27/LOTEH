@@ -130,11 +130,11 @@ void APlayerCharacter::Interact()
 
 void APlayerCharacter::LeftMousePressed()
 {
-	if (CurrentMode == EPlayerMode::Crafting && CraftingComponent)
+	/*if (CurrentMode == EPlayerMode::Crafting && CraftingComponent)
 	{
 		CraftingComponent->NotifyInteractionStarted();
 		return;
-	}
+	}*/
 
 	if (PlayerInteraction)
 		PlayerInteraction->LeftMousePressed();
@@ -142,11 +142,11 @@ void APlayerCharacter::LeftMousePressed()
 
 void APlayerCharacter::LeftMouseReleased()
 {
-	if (CurrentMode == EPlayerMode::Crafting && CraftingComponent)
+	/*if (CurrentMode == EPlayerMode::Crafting && CraftingComponent)
 	{
 		CraftingComponent->NotifyInteractionStopped();
 		return;
-	}
+	}*/
 
 	if (PlayerInteraction)
 		PlayerInteraction->LeftMouseReleased();
@@ -156,11 +156,11 @@ void APlayerCharacter::MouseMove(const FInputActionValue& Value)
 {
 	FVector2D Delta = Value.Get<FVector2D>();
 
-	if (CurrentMode == EPlayerMode::Crafting && CraftingComponent)
+	/*if (CurrentMode == EPlayerMode::Crafting && CraftingComponent)
 	{
 		CraftingComponent->NotifyInteractionUpdated(Delta);
 		return;
-	}
+	}*/
 
 	if (PlayerInteraction)
 		PlayerInteraction->MouseMove(Delta);

@@ -6,7 +6,11 @@
 
 void UGrindingState::EnterState()
 {
-	GrindingProgress = 0.0f;
+	Super::EnterState();
+
+	StrokeCount = 0;
+	LastDirection = 0.0f;
+	//GrindingProgress = 0.0f;
 
 	UE_LOG(LogTemp,	Warning, TEXT("Grinding Started"));
 }
@@ -16,26 +20,63 @@ void UGrindingState::UpdateInteraction(const FVector2D& DragDelta)
 	if (bFinished || !CraftingOwner)
 		return;
 
-	GrindingProgress += FMath::Abs(DragDelta.Y);
+	if (FMath::Abs(DragDelta.Y) < 1.0f)
+		return;
 
-	const float RequiredProgressPerUnit = (CraftingOwner->GetTuningData()) ? CraftingOwner->GetTuningData()->GrindingRequiredProgressPerUnit : 100.f;
+	if (CraftingOwner->GetCurrentGrindIngredient() == NAME_None)
+		return;
 
+	const float CurrentDirection = FMath::Sign(DragDelta.Y);
+
+	if (LastDirection != 0.0f && CurrentDirection != LastDirection)
+	{
+		StrokeCount++;
+		UE_LOG(LogTemp, Warning, TEXT("STROKE COUNT: %d"), StrokeCount);
+	}
+	LastDirection = CurrentDirection;
+
+	const int32 RequiredStrokesPerUnit = (CraftingOwner->GetTuningData())? CraftingOwner->GetTuningData()->GrindingRequiredStrokesPerUnit: 3;
 	const int32 Quantity = FMath::Max(1, CraftingOwner->GetCurrentGrindQuantity());
-	const float RequiredForThisIngredient = RequiredProgressPerUnit * Quantity;
+	const int32 RequiredStrokes = RequiredStrokesPerUnit * Quantity;
 
-	if (GrindingProgress >= RequiredForThisIngredient)
+	if (StrokeCount >= RequiredStrokes)
 	{
 		CraftingOwner->OnIngredientGround.Broadcast(CraftingOwner->GetCurrentGrindIngredient());
 
+		StrokeCount = 0;
+		LastDirection = 0.0f;
+
 		if (CraftingOwner->AdvanceGrindQueue())
 		{
-			GrindingProgress = 0.0f; // Next ingredient - stay in Grinding stage
+			// next ingredient
 		}
 		else
 		{
-			FinishState(); // Every staged ingredient has been ground - move on to Mixing
+			FinishState();
 		}
 	}
+
+	//GrindingProgress += FMath::Abs(DragDelta.Y);
+
+	//const float RequiredProgressPerUnit = (CraftingOwner->GetTuningData()) ? CraftingOwner->GetTuningData()->GrindingRequiredProgressPerUnit : 100.f;
+
+	//const int32 Quantity = FMath::Max(1, CraftingOwner->GetCurrentGrindQuantity());
+	//const float RequiredForThisIngredient = RequiredProgressPerUnit * Quantity;
+
+	//if (GrindingProgress >= RequiredForThisIngredient)
+	//{
+	//	CraftingOwner->OnIngredientGround.Broadcast(CraftingOwner->GetCurrentGrindIngredient());
+
+	//	if (CraftingOwner->AdvanceGrindQueue())
+	//	{
+	//		GrindingProgress = 0.0f; // Next ingredient - stay in Grinding stage
+	//	}
+	//	else
+	//	{
+	//		FinishState(); // Every staged ingredient has been ground - move on to Mixing
+	//	}
+	//}
+
 }
 
 float UGrindingState::GetGrindProgressFraction() const
@@ -43,11 +84,14 @@ float UGrindingState::GetGrindProgressFraction() const
 	if (!CraftingOwner)
 		return 0.0f;
 
-	const float RequiredProgressPerUnit = (CraftingOwner->GetTuningData()) ? CraftingOwner->GetTuningData()->GrindingRequiredProgressPerUnit : 100.f;
-
+	//const float RequiredProgressPerUnit = (CraftingOwner->GetTuningData()) ? CraftingOwner->GetTuningData()->GrindingRequiredProgressPerUnit : 100.f;
+	const int32 RequiredStrokesPerUnit = (CraftingOwner->GetTuningData())? CraftingOwner->GetTuningData()->GrindingRequiredStrokesPerUnit: 3;
 	const int32 Quantity = FMath::Max(1, CraftingOwner->GetCurrentGrindQuantity());
-	const float RequiredForThisIngredient = RequiredProgressPerUnit * Quantity;
-	return RequiredForThisIngredient > 0.0f ? FMath::Clamp(GrindingProgress / RequiredForThisIngredient, 0.0f, 1.0f) : 0.0f;
+	//const float RequiredForThisIngredient = RequiredProgressPerUnit * Quantity;
+	//return RequiredForThisIngredient > 0.0f ? FMath::Clamp(GrindingProgress / RequiredForThisIngredient, 0.0f, 1.0f) : 0.0f;
+
+	const int32 RequiredStrokes = RequiredStrokesPerUnit * Quantity;
+	return RequiredStrokes > 0 ? FMath::Clamp((float)StrokeCount / (float)RequiredStrokes, 0.0f, 1.0f) : 0.0f;
 }
 
 ECraftingStage UGrindingState::GetStage() const

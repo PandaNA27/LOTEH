@@ -76,10 +76,17 @@ void UIngredientSelectionComponent::DiscardSelection()
 
 bool UIngredientSelectionComponent::AddQuantity(FName IngredientID)
 {
-	int32& Qty = PendingQuantities.FindOrAdd(IngredientID);
+	const int32 CurrentQty = GetQuantity(IngredientID);
+
+	if (CurrentQty >= MaxPerIngredient)
+	{
+		return false;
+	}
+
+	/*int32& Qty = PendingQuantities.FindOrAdd(IngredientID);
 
 	if (Qty >= MaxPerIngredient)
-		return false;
+		return false;*/
 
 	// Never let the player select more than they actually own
 	/*const int32 OwnedQty = Inventory ? Inventory->GetItemQuantity(IngredientID) : 0;
@@ -95,6 +102,8 @@ bool UIngredientSelectionComponent::AddQuantity(FName IngredientID)
 
 		PendingSelection.Add(IngredientID);
 	}
+
+	int32& Qty = PendingQuantities.FindOrAdd(IngredientID);
 
 	Qty++;
 	OnSelectionChanged.Broadcast();

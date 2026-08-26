@@ -62,6 +62,27 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	UTexture2D* Icon;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "World Mesh")
+	UStaticMesh* WorldMeshSmall;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "World Mesh")
+	UStaticMesh* WorldMeshMedium;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "World Mesh")
+	UStaticMesh* WorldMeshLarge;
+
+	UFUNCTION(BlueprintPure, Category = "World Mesh")
+	UStaticMesh* GetMeshForQuantity(int32 InQuantity) const
+	{
+		if (InQuantity >= 7)
+			return WorldMeshLarge ? WorldMeshLarge : WorldMeshMedium;
+
+		if (InQuantity >= 4)
+			return WorldMeshMedium ? WorldMeshMedium : WorldMeshSmall;
+
+		return WorldMeshSmall;
+	}
+
 	// ===== Pill Condtion =====
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
 	FText FlavourName;

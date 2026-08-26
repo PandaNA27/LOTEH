@@ -31,7 +31,12 @@ void ACraftingFixtureActor::StartInteraction_Implementation()
 {
 	if (Crafting && Crafting->GetCurrentStage() == AssociatedStage)
 	{
-		Crafting->NotifyInteractionStarted();
+		OnDragStarted();
+
+		if (bInteractionEngaged)
+		{
+			Crafting->NotifyInteractionStarted();
+		}
 	}
 }
 
@@ -40,6 +45,7 @@ void ACraftingFixtureActor::StopInteraction_Implementation()
 	if (Crafting && Crafting->GetCurrentStage() == AssociatedStage)
 	{
 		Crafting->NotifyInteractionStopped();
+		OnDragStopped();
 	}
 }
 
@@ -48,7 +54,10 @@ void ACraftingFixtureActor::UpdateInteraction_Implementation(FVector2D DragDelta
 	if (!Crafting || Crafting->GetCurrentStage() != AssociatedStage) 
 		return;
 
-	Crafting->NotifyInteractionUpdated(DragDelta);
+	if (bInteractionEngaged)
+	{
+		Crafting->NotifyInteractionUpdated(DragDelta);
+	}
+
 	OnDragUpdated(DragDelta);
 }
-

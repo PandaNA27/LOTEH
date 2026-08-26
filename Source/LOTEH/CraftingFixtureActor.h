@@ -55,7 +55,18 @@ public:
 	UFUNCTION(BlueprintImplementableEvent) 
 	void OnDragUpdated(FVector2D DragDelta);
 
+	UFUNCTION(BlueprintImplementableEvent, Category = "Crafting Fixture")
+	void OnDragStarted();
+
+	UPROPERTY(BlueprintReadWrite, Category = "Crafting Fixture")
+	bool bInteractionEngaged = true;
+
+	UFUNCTION(BlueprintImplementableEvent, Category = "Crafting Fixture")
+	void OnDragStopped();
+
 	// Called by the orchestrator (table/room) right before the camera moves away from this fixture, so its Blueprint can play a finish animation (grind -> pour into bowl, etc).
 	UFUNCTION(BlueprintImplementableEvent, Category = "Crafting Fixture")
 	void OnStageCompleted();
+
+
 };

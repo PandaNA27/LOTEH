@@ -107,3 +107,18 @@ TArray<FStorageSlot> UPlayerInventoryComponent::GetInventorySlots() const
 	return InventorySlots;
 }
 
+TMap<FName, int32> UPlayerInventoryComponent::GetInventoryAsMap() const
+{
+	TMap<FName, int32> Result;
+
+	for (const FStorageSlot& Slot : InventorySlots)
+	{
+		if (Slot.ItemID != NAME_None && Slot.Quantity > 0)
+		{
+			Result.Add(Slot.ItemID, Slot.Quantity);
+		}
+	}
+
+	return Result;
+}
+
