@@ -36,6 +36,11 @@ private:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Drawer", meta = (AllowPrivateAccess = "true"))
 	UItemData* DrawerItem;
 
+	// If set, interacting with this drawer forwards to this actor instead (e.g. the Cabinet).
+	// Leave empty to auto-use the actor this drawer is attached to. Secret-mechanism drawers ignore this.
+	UPROPERTY(EditInstanceOnly, BlueprintReadWrite, Category = "Drawer", meta = (AllowPrivateAccess = "true"))
+	AActor* InteractionRoot = nullptr;
+
 	UPROPERTY(EditAnywhere, Category = "Drawer")
 	int32 InitialStock = 0;
 
@@ -48,6 +53,8 @@ private:
 public:
 	virtual void Interact_Implementation() override;
 	virtual FText GetInteractionText_Implementation() override;
+	// Returns the actor that should actually handle interaction (the cabinet), or nullptr for none.
+	AActor* ResolveInteractionRoot() const;
 	void OpenDrawer();
 	void CloseDrawer();
 

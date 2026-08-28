@@ -29,7 +29,7 @@ void ADrawerActor::BeginPlay()
 
 void ADrawerActor::Interact_Implementation()
 {
-	if (!IsSecretMechanism)
+	/*if (!IsSecretMechanism)
 		return;
 
 	OnSecretMechanismTriggered.Broadcast(this);
@@ -37,7 +37,36 @@ void ADrawerActor::Interact_Implementation()
 	if (IsOpen)
 		CloseDrawer();
 	else
-		OpenDrawer();
+		OpenDrawer();*/
+	if (IsSecretMechanism)
+	{
+		OnSecretMechanismTriggered.Broadcast(this);
+
+		if (IsOpen)
+			CloseDrawer();
+		else
+			OpenDrawer();
+
+		return;
+	}
+
+	// Normal drawer: forward the interaction to its root (the cabinet).
+	if (AActor* Root = ResolveInteractionRoot())
+	{
+		if (Root->Implements<UInteractableInterface>())
+		{
+			IInteractableInterface::Execute_Interact(Root);
+		}
+	}
+}
+
+AActor* ADrawerActor::ResolveInteractionRoot() const
+{
+	if (InteractionRoot)
+		return InteractionRoot;
+
+	// Fallback: if this drawer is attached to the cabinet actor, use that.
+	return GetAttachParentActor();
 }
 
 void ADrawerActor::OpenDrawer()
@@ -85,8 +114,15 @@ FText ADrawerActor::GetInteractionText_Implementation()
 {
 	if (IsSecretMechanism)
 	{
-		return FText::FromString(TEXT("Press E to Enter Furnace Room"));
+		return FText::FromString(TEXT("[LOCKED] Press E to Enter Furnace Room"));
 	}
-
+	// Normal drawer: show the cabinet's prompt instead.
+	if (AActor* Root = ResolveInteractionRoot())
+	{
+		if (Root->Implements<UInteractableInterface>())
+		{
+			return IInteractableInterface::Execute_GetInteractionText(Root);
+		}
+	}
 	return FText::GetEmpty();
 }

@@ -12,6 +12,7 @@ void UMixingState::EnterState()
 	bHasPowder = CraftingOwner ? CraftingOwner->IsPowderReady() : false;
 	bHasStickyAgent = false;
 	CurrentMatchIndex = 0;
+	LastMatchTime = -1.f;
 	TargetDirection = ECraftingDragDirection::None;
 }
 
@@ -33,6 +34,14 @@ void UMixingState::UpdateInteraction(const FVector2D& DragDelta)
 		return;
 
 	const int32 Required = GetRequiredDirectionMatches();
+	const UWorld* World = CraftingOwner ? CraftingOwner->GetWorld() : nullptr;
+	const float Now = World ? World->GetTimeSeconds() : 0.f;
+	const float Cooldown = (CraftingOwner && CraftingOwner->GetTuningData())
+		? CraftingOwner->GetTuningData()->MixingStirCooldown : 0.4f;
+
+	if (LastMatchTime >= 0.f && (Now - LastMatchTime) < Cooldown)
+		return;
+	LastMatchTime = Now;
 	++CurrentMatchIndex;
 
 	UE_LOG(LogTemp, Warning, TEXT("Correct stir! Index=%d / %d"), CurrentMatchIndex, Required);

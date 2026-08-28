@@ -7,6 +7,7 @@
 #include "MixingState.h"
 #include "MoldingState.h"
 #include "FurnaceState.h"
+#include "TutorialManagerSubsystem.h"
 
 UCraftingComponent::UCraftingComponent()
 {
@@ -83,6 +84,13 @@ void UCraftingComponent::HandleStateFinished()
 
 	case ECraftingStage::Mixing:
 		ChangeStage(ECraftingStage::Molding);
+		if (UGameInstance* GI = GetWorld()->GetGameInstance())
+		{
+			if (UTutorialManagerSubsystem* Tutorial = GI->GetSubsystem<UTutorialManagerSubsystem>())
+			{
+				Tutorial->NotifyAction(FName("MixingDone"));
+			}
+		}
 		break;
 
 	case ECraftingStage::Molding:
@@ -90,6 +98,14 @@ void UCraftingComponent::HandleStateFinished()
 		// so OnCraftStageChanged(None) fires consistently — APlayerCharacter relies on that broadcast to know when to drop back into EPlayerMode::Default.
 		ChangeStage(ECraftingStage::None);
 		OnTablePhaseCompleted.Broadcast();
+		if (UGameInstance* GI = GetWorld()->GetGameInstance())
+		{
+			if (UTutorialManagerSubsystem* Tutorial = GI->GetSubsystem<UTutorialManagerSubsystem>())
+			{
+				Tutorial->NotifyAction(FName("MoldingDone"));
+				//Tutorial->NotifyAction(FName("TableCraftDone"));
+			}
+		}
 		break;
 
 	case ECraftingStage::Furnace:

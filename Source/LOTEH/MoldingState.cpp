@@ -46,3 +46,10 @@ ECraftingStage UMoldingState::GetStage() const
 {
 	return ECraftingStage::Molding;
 }
+
+float UMoldingState::GetMoldingProgressPercent() const
+{
+	const float Required = (CraftingOwner && CraftingOwner->GetTuningData())
+		? CraftingOwner->GetTuningData()->MoldingRequiredProgress : 100.f;
+	return Required > 0.f ? FMath::Clamp(MoldingProgress / Required, 0.f, 1.f) : 0.f;
+}

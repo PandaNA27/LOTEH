@@ -36,6 +36,11 @@ public:
 	{
 		return CurrentPhase;
 	}
+	UFUNCTION(BlueprintPure)
+	float GetMoldingProgress() const { return MoldingProgress; }
+
+	UFUNCTION(BlueprintPure)
+	float GetMoldingProgressPercent() const;
 
 private:
 	EMoldingPhase CurrentPhase = EMoldingPhase::PlaceInMold;
