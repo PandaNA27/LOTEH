@@ -56,6 +56,6 @@ private:
 	bool bHasStickyAgent = false; //Whether sticky agent has been added
 	
 	int32 CurrentMatchIndex = 0;
-
+	float LastMatchTime = -1.f;
 	ECraftingDragDirection TargetDirection = ECraftingDragDirection::None;
 };

@@ -3,6 +3,7 @@
 
 #include "GrindingState.h"
 #include "CraftingComponent.h"
+#include "TutorialManagerSubsystem.h"
 
 void UGrindingState::EnterState()
 {
@@ -52,6 +53,20 @@ void UGrindingState::UpdateInteraction(const FVector2D& DragDelta)
 
 		if (!bMoreLeft)
 		{
+			// Tutorial: an ingredient finished grinding
+			if (CraftingOwner)
+			{
+				if (UWorld* World = CraftingOwner->GetWorld())
+				{
+					if (UGameInstance* GI = World->GetGameInstance())
+					{
+						if (UTutorialManagerSubsystem* Tutorial = GI->GetSubsystem<UTutorialManagerSubsystem>())
+						{
+							Tutorial->NotifyAction(FName("IngredientGround"));
+						}
+					}
+				}
+			}
 			FinishState();
 		}
 	}
