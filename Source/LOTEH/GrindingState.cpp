@@ -3,6 +3,7 @@
 
 #include "GrindingState.h"
 #include "CraftingComponent.h"
+#include "TutorialManagerSubsystem.h"
 
 void UGrindingState::EnterState()
 {
@@ -20,7 +21,7 @@ void UGrindingState::UpdateInteraction(const FVector2D& DragDelta)
 	if (bFinished || !CraftingOwner)
 		return;
 
-	if (FMath::Abs(DragDelta.Y) < 1.0f)
+	if (FMath::Abs(DragDelta.Y) < 0.5f)
 		return;
 
 	if (CraftingOwner->GetCurrentGrindIngredient() == NAME_None)
@@ -41,17 +42,31 @@ void UGrindingState::UpdateInteraction(const FVector2D& DragDelta)
 
 	if (StrokeCount >= RequiredStrokes)
 	{
-		CraftingOwner->OnIngredientGround.Broadcast(CraftingOwner->GetCurrentGrindIngredient());
+		const FName JustGround = CraftingOwner->GetCurrentGrindIngredient();
 
 		StrokeCount = 0;
 		LastDirection = 0.0f;
 
-		if (CraftingOwner->AdvanceGrindQueue())
+		const bool bMoreLeft = CraftingOwner->AdvanceGrindQueue();
+
+		CraftingOwner->OnIngredientGround.Broadcast(JustGround);
+
+		if (!bMoreLeft)
 		{
-			// next ingredient
-		}
-		else
-		{
+			// Tutorial: an ingredient finished grinding
+			if (CraftingOwner)
+			{
+				if (UWorld* World = CraftingOwner->GetWorld())
+				{
+					if (UGameInstance* GI = World->GetGameInstance())
+					{
+						if (UTutorialManagerSubsystem* Tutorial = GI->GetSubsystem<UTutorialManagerSubsystem>())
+						{
+							Tutorial->NotifyAction(FName("IngredientGround"));
+						}
+					}
+				}
+			}
 			FinishState();
 		}
 	}
@@ -82,6 +97,9 @@ void UGrindingState::UpdateInteraction(const FVector2D& DragDelta)
 float UGrindingState::GetGrindProgressFraction() const
 {
 	if (!CraftingOwner)
+		return 0.0f;
+
+	if (CraftingOwner->GetCurrentGrindIngredient() == NAME_None)
 		return 0.0f;
 
 	//const float RequiredProgressPerUnit = (CraftingOwner->GetTuningData()) ? CraftingOwner->GetTuningData()->GrindingRequiredProgressPerUnit : 100.f;

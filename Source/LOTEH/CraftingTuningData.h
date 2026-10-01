@@ -21,6 +21,10 @@ public:
 	// --- Mixing ---
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mixing")
 	int32 MixingRequiredDirectionMatches = 3;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mixing")
+	float MixingMinDragMagnitude = 0.5f;
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mixing")
+	float MixingStirCooldown = 0.4f;   // seconds between counted stirs
 
 	// --- Molding ---
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Molding")

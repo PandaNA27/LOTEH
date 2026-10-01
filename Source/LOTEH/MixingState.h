@@ -15,6 +15,7 @@ enum class EMixingPhase : uint8
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnMixingDirectionChanged, ECraftingDragDirection, TargetDirection);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnMixingDirectionMatched, int32, MatchIndex);
 
 UCLASS()
 class LOTEH_API UMixingState : public UCraftingState
@@ -44,6 +45,9 @@ public:
 	UPROPERTY(BlueprintAssignable)
 	FOnMixingDirectionChanged OnDirectionChanged;
 
+	UPROPERTY(BlueprintAssignable)
+	FOnMixingDirectionMatched OnDirectionMatched;
+
 private:
 	void GenerateNextDirection();
 
@@ -52,6 +56,6 @@ private:
 	bool bHasStickyAgent = false; //Whether sticky agent has been added
 	
 	int32 CurrentMatchIndex = 0;
-
+	float LastMatchTime = -1.f;
 	ECraftingDragDirection TargetDirection = ECraftingDragDirection::None;
 };

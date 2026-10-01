@@ -71,6 +71,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "World Mesh")
 	UStaticMesh* WorldMeshLarge;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FLinearColor PowderColor = FLinearColor::White;
+
 	UFUNCTION(BlueprintPure, Category = "World Mesh")
 	UStaticMesh* GetMeshForQuantity(int32 InQuantity) const
 	{
@@ -81,6 +84,22 @@ public:
 			return WorldMeshMedium ? WorldMeshMedium : WorldMeshSmall;
 
 		return WorldMeshSmall;
+	}
+
+	UFUNCTION(BlueprintPure, Category = "Item")
+	FText GetEffectsAsText() const
+	{
+		FString Result;
+
+		for (int32 i = 0; i < Effects.Num(); i++)
+		{
+			if (i > 0)
+				Result += TEXT(", ");
+
+			Result += UEnum::GetDisplayValueAsText(Effects[i]).ToString();
+		}
+
+		return FText::FromString(Result);
 	}
 
 	// ===== Pill Condtion =====

@@ -12,12 +12,19 @@ void UMixingState::EnterState()
 	bHasPowder = CraftingOwner ? CraftingOwner->IsPowderReady() : false;
 	bHasStickyAgent = false;
 	CurrentMatchIndex = 0;
+	LastMatchTime = -1.f;
 	TargetDirection = ECraftingDragDirection::None;
 }
 
 void UMixingState::UpdateInteraction(const FVector2D& DragDelta)
 {
+	//UE_LOG(LogTemp, Warning, TEXT("Stir: Phase=%d  Delta=%s"), (int32)CurrentPhase, *DragDelta.ToString());
+
 	if (bFinished || CurrentPhase != EMixingPhase::DirectionMatch)
+		return;
+	const float MinMag = (CraftingOwner && CraftingOwner->GetTuningData())? CraftingOwner->GetTuningData()->MixingMinDragMagnitude : 0.5f;
+
+	if (DragDelta.Size() < MinMag)
 		return;
 
 	const ECraftingDragDirection Input = GetDominantDirection(DragDelta);
@@ -27,8 +34,20 @@ void UMixingState::UpdateInteraction(const FVector2D& DragDelta)
 		return;
 
 	const int32 Required = GetRequiredDirectionMatches();
+	const UWorld* World = CraftingOwner ? CraftingOwner->GetWorld() : nullptr;
+	const float Now = World ? World->GetTimeSeconds() : 0.f;
+	const float Cooldown = (CraftingOwner && CraftingOwner->GetTuningData())
+		? CraftingOwner->GetTuningData()->MixingStirCooldown : 0.4f;
 
-	if (++CurrentMatchIndex >= Required)
+	if (LastMatchTime >= 0.f && (Now - LastMatchTime) < Cooldown)
+		return;
+	LastMatchTime = Now;
+	++CurrentMatchIndex;
+
+	UE_LOG(LogTemp, Warning, TEXT("Correct stir! Index=%d / %d"), CurrentMatchIndex, Required);
+	OnDirectionMatched.Broadcast(CurrentMatchIndex);
+
+	if (CurrentMatchIndex >= Required)
 	{
 		CurrentPhase = EMixingPhase::Completed;
 		FinishState();
@@ -37,6 +56,15 @@ void UMixingState::UpdateInteraction(const FVector2D& DragDelta)
 	{
 		GenerateNextDirection();
 	}
+	/*if (++CurrentMatchIndex >= Required)
+	{
+		CurrentPhase = EMixingPhase::Completed;
+		FinishState();
+	}
+	else
+	{
+		GenerateNextDirection();
+	}*/
 }
 
 void UMixingState::AddStickyAgent()
@@ -65,6 +93,7 @@ void UMixingState::GenerateNextDirection()
 		ECraftingDragDirection::Right
 	};
 	TargetDirection = Choices[FMath::RandRange(0, 3)];
+	UE_LOG(LogTemp, Warning, TEXT("New target direction = %d"), (int32)TargetDirection);
 	OnDirectionChanged.Broadcast(TargetDirection);
 }
 
