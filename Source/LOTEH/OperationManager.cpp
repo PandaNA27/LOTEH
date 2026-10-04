@@ -1,14 +1,14 @@
 #include "OperationManager.h"
 #include "TimeManager.h"
+#include "AudioSubsystem.h"
 
 AOperationManager::AOperationManager()
 {
 	PrimaryActorTick.bCanEverTick = false;
 
-	PhaseConfigs.Add(FShopPhaseConfig{ EShopPhase::Morning, 6.0f, nullptr, 0.8f });
-	PhaseConfigs.Add(FShopPhaseConfig{ EShopPhase::Noon, 10.0f, nullptr, 1.5f });
-	PhaseConfigs.Add(FShopPhaseConfig{ EShopPhase::Afternoon, 14.0f, nullptr, 1.0f });
-
+	PhaseConfigs.Add(FShopPhaseConfig{EShopPhase::Morning, 6.0f, ELotehBGM::ShopMorning, 0.8f});
+	PhaseConfigs.Add(FShopPhaseConfig{EShopPhase::Noon, 10.0f, ELotehBGM::ShopNoon, 1.5f});
+	PhaseConfigs.Add(FShopPhaseConfig{EShopPhase::Afternoon, 14.0f, ELotehBGM::ShopAfternoon, 1.0f});
 }
 
 void AOperationManager::BeginPlay()
@@ -36,6 +36,10 @@ void AOperationManager::OpenShop()
 
 	OnShopOpened.Broadcast();
 	OnShopPhaseChanged.Broadcast(CurrentPhase);
+
+	UE_LOG(LogTemp, Warning, TEXT("[OperationManager] about to play BGM: %s"), *UEnum::GetValueAsString(PhaseConfigs[CurrentPhaseIndex].PhaseBGM));
+	PlayCurrentPhaseBGM();
+
 	OnPhaseVisualUpdate(CurrentPhase, PhaseConfigs[CurrentPhaseIndex]);
 }
 
@@ -47,6 +51,11 @@ void AOperationManager::CloseShop()
 	}
 
 	bIsShopOpen = false;
+
+	if (UAudioSubsystem* Audio = UAudioSubsystem::Get(this))
+	{
+		Audio->StopBGM();
+	}
 
 	OnShopClosed.Broadcast();
 	OnBusinessDayEnded.Broadcast();
@@ -71,7 +80,10 @@ void AOperationManager::HandleTimeChanged(float NewHour)
 		CurrentPhaseIndex = NewPhaseIndex;
 		CurrentPhase = PhaseConfigs[CurrentPhaseIndex].Phase;
 
+		UE_LOG(LogTemp, Warning, TEXT("[OpMgr] Phase changed -> %s, BGM = %s"),	*UEnum::GetValueAsString(CurrentPhase), *UEnum::GetValueAsString(PhaseConfigs[CurrentPhaseIndex].PhaseBGM));
+
 		OnShopPhaseChanged.Broadcast(CurrentPhase);
+		PlayCurrentPhaseBGM();
 		OnPhaseVisualUpdate(CurrentPhase, PhaseConfigs[CurrentPhaseIndex]);
 	}
 }
@@ -92,6 +104,28 @@ int32 AOperationManager::ResolvePhaseIndexForHour(float Hour) const
 FShopPhaseConfig AOperationManager::GetCurrentPhaseConfig() const
 {
 	return PhaseConfigs.IsValidIndex(CurrentPhaseIndex) ? PhaseConfigs[CurrentPhaseIndex] : FShopPhaseConfig();
+}
+
+void AOperationManager::PlayCurrentPhaseBGM()
+{
+	UAudioSubsystem* Audio = UAudioSubsystem::Get(this);
+	if (!Audio)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("OperationManager: AudioSubsystem not found"));
+		return;
+	}
+	
+	const ELotehBGM BGM = GetCurrentPhaseConfig().PhaseBGM;
+	UE_LOG(LogTemp, Warning, TEXT("[OpMgr] Phase BGM = %s"), *UEnum::GetValueAsString(BGM));
+
+	if (BGM == ELotehBGM::None)
+	{
+		Audio->StopBGM();
+	}
+	else
+	{
+		Audio->PlayBGM(BGM);
+	}
 }
 
 

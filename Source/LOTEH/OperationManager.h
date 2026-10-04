@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
+#include "AudioLibrary.h"
 #include "OperationManager.generated.h"
 
 UENUM(BlueprintType)
@@ -27,7 +28,7 @@ struct FShopPhaseConfig
 	float StartHour = 6.0f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shop Phase")
-	TObjectPtr<class USoundBase> PhaseBGM = nullptr;
+	ELotehBGM PhaseBGM = ELotehBGM::None;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shop Phase", meta = (ClampMin = "0.0"))
 	float CustomerFrequencyMultiplier = 1.0f;
@@ -110,4 +111,5 @@ private:
 
 	int32 CurrentPhaseIndex = 0;
 
+	void PlayCurrentPhaseBGM();
 };
