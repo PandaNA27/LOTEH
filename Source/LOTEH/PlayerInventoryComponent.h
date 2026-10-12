@@ -47,4 +47,7 @@ public:
 	
 	UFUNCTION(BlueprintPure, Category = "Inventory")
 	TMap<FName, int32> GetInventoryAsMap() const;
+
+	UFUNCTION(BlueprintCallable, Category = "Inventory")
+	void ClearInventory();
 };

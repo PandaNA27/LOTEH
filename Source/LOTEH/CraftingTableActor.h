@@ -54,6 +54,8 @@ protected:
 public:
 	virtual void Interact_Implementation() override;
 
+	virtual FText GetInteractionText_Implementation() override;
+
 	UFUNCTION(BlueprintPure)
 	ACraftingFixtureActor* GetFixtureForStage(ECraftingStage Stage) const;
 

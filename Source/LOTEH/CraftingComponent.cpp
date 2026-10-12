@@ -42,6 +42,11 @@ void UCraftingComponent::CreateStates()
 
 void UCraftingComponent::StartCrafting(const TMap<FName, int32>& Ingredients)
 {
+	if (bCraftInProgress)
+	{
+		return;
+	}
+	bCraftInProgress = true;
 	CurrentIngredients = Ingredients;
 	BuildGrindQueueFromIngredients();
 	bPowderReady = false;
@@ -66,6 +71,15 @@ void UCraftingComponent::ChangeStage(ECraftingStage NewStage)
 	{
 		OnCraftFinished.Broadcast();
 	}
+}
+
+void UCraftingComponent::EndCraftSession()
+{
+	// Call this when the whole craft is over (furnace done or failed, result shown).
+	bCraftInProgress = false;
+	CurrentIngredients.Empty();
+	bPowderReady = false;
+	ChangeStage(ECraftingStage::None);
 }
 
 void UCraftingComponent::EnterFurnaceStage()

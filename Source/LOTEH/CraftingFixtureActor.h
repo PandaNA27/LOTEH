@@ -34,11 +34,14 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Crafting Fixture")
 	int32 FixtureLevel = 1;
 
+	UPROPERTY(EditInstanceOnly, BlueprintReadWrite, Category = "Crafting Fixture")
+	AActor* InteractionRoot = nullptr;
+
 	UPROPERTY()
 	UCraftingComponent* Crafting = nullptr;
 
 public:	
-	virtual void Interact_Implementation() override {};
+	virtual void Interact_Implementation() override;
 	virtual void StartInteraction_Implementation() override;
 	virtual void StopInteraction_Implementation() override;
 	virtual void UpdateInteraction_Implementation(FVector2D DragDelta) override;

@@ -58,6 +58,9 @@ void ACraftingTableActor::Interact_Implementation()
 	if (Crafting->GetCurrentStage() != ECraftingStage::None)
 		return;
 
+	if (Crafting->IsCraftInProgress())
+		return;
+
 	//TMap<FName, int32> Ingredients = Selection ? Selection->GetConfirmedIngredients() : TMap<FName, int32>();
 	/*if (Ingredients.Num() == 0)
 		return;*/
@@ -84,6 +87,7 @@ void ACraftingTableActor::Interact_Implementation()
 	}
 
 	Crafting->StartCrafting(Ingredients);
+	Inventory->ClearInventory();
 
 	bSessionActive = true;
 
@@ -122,4 +126,14 @@ void ACraftingTableActor::HandleCraftStageChanged(ECraftingStage NewStage)
 
 	CurrentFixture = NewFixture;
 	OnCameraTransitionRequested.Broadcast(PreviousFixture, NewFixture);
+}
+
+FText ACraftingTableActor::GetInteractionText_Implementation()
+{
+	if (Crafting && Crafting->IsCraftInProgress())
+	{
+		return FText::FromString(TEXT("Finish your current pill first"));
+	}
+
+	return FText::FromString(TEXT("Press E to Interact"));
 }
