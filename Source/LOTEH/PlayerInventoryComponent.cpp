@@ -122,3 +122,7 @@ TMap<FName, int32> UPlayerInventoryComponent::GetInventoryAsMap() const
 	return Result;
 }
 
+void UPlayerInventoryComponent::ClearInventory()
+{
+	InventorySlots.Empty();
+}

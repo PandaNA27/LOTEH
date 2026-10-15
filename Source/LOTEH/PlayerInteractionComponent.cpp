@@ -138,10 +138,16 @@ void UPlayerInteractionComponent::PerformLineTrace()
 
 		if (HitActor)
 		{
-			if (HitActor->Implements<UInteractableInterface>())
+			/*if (HitActor->Implements<UInteractableInterface>())
 			{
 				CurrentInteractActor = HitActor;
+			}*/
+			AActor* Candidate = HitActor;
+			while (Candidate && !Candidate->Implements<UInteractableInterface>())
+			{
+				Candidate = Candidate->GetAttachParentActor();
 			}
+			CurrentInteractActor = Candidate;
 		}
 	}
 

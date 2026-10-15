@@ -42,29 +42,30 @@ bool UIngredientSelectionComponent::ToggleIngredient(FName IngredientID)
 	return true;
 }
 
-//void UIngredientSelectionComponent::ConfirmSelection()
-//{
-//	ConfirmedIngredients = PendingQuantities;
-//
-//	// Actually deduct the picked amounts from the player's inventory now that the selection is locked in for this craft.
-//	if (Inventory)
-//	{
-//		for (const auto& Pair : ConfirmedIngredients)
-//		{
-//			Inventory->RemoveItem(Pair.Key, Pair.Value);
-//		}
-//	}
-//
-//	PendingSelection.Empty();
-//	PendingQuantities.Empty();
-//	OnSelectionConfirmed.Broadcast(ConfirmedIngredients);
-//}
 void UIngredientSelectionComponent::ConfirmSelection()
 {
-	ConfirmedIngredients = PendingSelection;
+	// Proceed: move this visit's picks into the real inventory
+	if (Inventory)
+	{
+		for (const TPair<FName, int32>& Pair : PendingQuantities)
+		{
+			if (Pair.Value > 0)
+			{
+				Inventory->AddItem(Pair.Key, Pair.Value);
+			}
+			else if (Pair.Value < 0)
+			{
+				Inventory->RemoveItem(Pair.Key, -Pair.Value);
+			}
+		}
+	}
+	//ConfirmedIngredients = PendingSelection;
 	PendingSelection.Empty();
 	PendingQuantities.Empty();
+
+	ConfirmedIngredients = GetSlotIngredients();
 	OnSelectionConfirmed.Broadcast(ConfirmedIngredients);
+	OnSelectionChanged.Broadcast();
 }
 
 void UIngredientSelectionComponent::DiscardSelection()
@@ -82,48 +83,45 @@ bool UIngredientSelectionComponent::AddQuantity(FName IngredientID)
 	{
 		return false;
 	}
-
-	/*int32& Qty = PendingQuantities.FindOrAdd(IngredientID);
-
-	if (Qty >= MaxPerIngredient)
-		return false;*/
-
-	// Never let the player select more than they actually own
-	/*const int32 OwnedQty = Inventory ? Inventory->GetItemQuantity(IngredientID) : 0;
-	if (Qty >= OwnedQty)
-		return false;*/
-
-	if (!PendingSelection.Contains(IngredientID))
+	//new type of item needs a free type slot
+	if (CurrentQty <= 0 && IsFull())
 	{
-		if (IsFull())
-		{
-			return false;
-		}
-
-		PendingSelection.Add(IngredientID);
+		return false;
+	}
+	int32& Qty = PendingQuantities.FindOrAdd(IngredientID);
+	Qty++;
+	if (Qty == 0)
+	{
+		PendingQuantities.Remove(IngredientID);
+		PendingSelection.Remove(IngredientID);
+	}
+	else
+	{
+		PendingSelection.AddUnique(IngredientID);
 	}
 
-	int32& Qty = PendingQuantities.FindOrAdd(IngredientID);
-
-	Qty++;
 	OnSelectionChanged.Broadcast();
 	return true;
 }
 
 bool UIngredientSelectionComponent::RemoveQuantity(FName IngredientID)
 {
-	int32* Qty = PendingQuantities.Find(IngredientID);
-	if (!Qty || *Qty <= 0)
+	if (GetQuantity(IngredientID) <= 0)
 	{
 		return false;
 	}
 
-	(*Qty)--;
+	int32& Qty = PendingQuantities.FindOrAdd(IngredientID);
+	Qty--;
 
-	if (*Qty <= 0)
+	if (Qty == 0)
 	{
-		PendingSelection.Remove(IngredientID);
 		PendingQuantities.Remove(IngredientID);
+		PendingSelection.Remove(IngredientID);
+	}
+	else
+	{
+		PendingSelection.AddUnique(IngredientID);
 	}
 
 	OnSelectionChanged.Broadcast();
@@ -144,8 +142,12 @@ bool UIngredientSelectionComponent::RemoveQuantity(FName IngredientID)
 
 int32 UIngredientSelectionComponent::GetQuantity(FName IngredientID) const
 {
-	const int32* Qty = PendingQuantities.Find(IngredientID);
-	return Qty ? *Qty : 0;
+	/*const int32* Qty = PendingQuantities.Find(IngredientID);
+	return Qty ? *Qty : 0;*/
+
+	// Total shown in the slot: carried + pending
+	const int32 Carried = Inventory ? Inventory->GetItemQuantity(IngredientID) : 0;
+	return FMath::Max(0, Carried + GetPendingQuantity(IngredientID));
 }
 
 bool UIngredientSelectionComponent::ConfirmForCrafting()
@@ -171,4 +173,61 @@ bool UIngredientSelectionComponent::ConfirmForCrafting()
 	PendingQuantities.Empty();
 
 	return true;
+}
+
+int32 UIngredientSelectionComponent::GetPendingQuantity(FName IngredientID) const
+{
+	const int32* Qty = PendingQuantities.Find(IngredientID);
+	return Qty ? *Qty : 0;
+}
+
+bool UIngredientSelectionComponent::IsTypeInUse(FName IngredientID) const
+{
+	return GetQuantity(IngredientID) > 0;
+}
+
+TArray<FName> UIngredientSelectionComponent::GetSlotIngredients() const
+{
+	TArray<FName> Result;
+
+	// Carried items first, so slot positions stay stable
+	if (Inventory)
+	{
+		for (const FStorageSlot& Slot : Inventory->GetInventorySlots())
+		{
+			if (Slot.ItemID != NAME_None && GetQuantity(Slot.ItemID) > 0)
+			{
+				Result.AddUnique(Slot.ItemID);
+			}
+		}
+	}
+
+	// Then new types picked this visit
+	for (const FName& ID : PendingSelection)
+	{
+		if (GetQuantity(ID) > 0)
+		{
+			Result.AddUnique(ID);
+		}
+	}
+
+	return Result;
+}
+
+bool UIngredientSelectionComponent::IsFull() const
+{
+	return GetSlotIngredients().Num() >= MaxSelectable;
+}
+
+void UIngredientSelectionComponent::ClearAll()
+{
+	// Clear button: wipes everything carried AND everything pending
+	if (Inventory)
+	{
+		Inventory->ClearInventory();
+	}
+
+	PendingSelection.Empty();
+	PendingQuantities.Empty();
+	OnSelectionChanged.Broadcast();
 }

@@ -41,6 +41,7 @@ private:
 	TMap<FName, int32> CurrentIngredients; //Selected ingredients'id and amount before crafting starts
 
 	bool bPowderReady = false; //Result from grinding stage
+	bool bCraftInProgress = false; // true from StartCrafting until EndCraftSession (furnace done / failed)
 
 	void CreateStates();
 
@@ -64,6 +65,12 @@ public:
 
 	UFUNCTION(BlueprintCallable)
 	void EnterFurnaceStage();
+
+	UFUNCTION(BlueprintCallable, Category = "Crafting")
+	void EndCraftSession();
+
+	UFUNCTION(BlueprintPure, Category = "Crafting")
+	bool IsCraftInProgress() const { return bCraftInProgress; }
 
 	UFUNCTION(BlueprintCallable)
 	void NotifyInteractionStarted();

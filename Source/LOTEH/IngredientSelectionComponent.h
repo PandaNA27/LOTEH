@@ -40,10 +40,10 @@ public:
 	}
 
 	UFUNCTION(BlueprintPure)
-	bool IsFull() const
-	{
+	bool IsFull() const;
+	/*{
 		return PendingSelection.Num() >= MaxSelectable;
-	}
+	}*/
 
 	UFUNCTION(BlueprintPure)
 	TArray<FName> GetPendingSelection() const
@@ -51,11 +51,22 @@ public:
 		return PendingSelection;
 	}
 
+	// Everything shown in the player slots: carried + picked this visit
+	UFUNCTION(BlueprintPure)
+	TArray<FName> GetSlotIngredients() const;
+
+	// Only what was picked this visit (not yet carried)
+	UFUNCTION(BlueprintPure)
+	int32 GetPendingQuantity(FName IngredientID) const;
+
 	UFUNCTION(BlueprintCallable)
 	void ConfirmSelection();
 
 	UFUNCTION(BlueprintCallable)
 	void DiscardSelection();
+
+	UFUNCTION(BlueprintCallable)
+	void ClearAll();
 
 	UFUNCTION(BlueprintPure)
 	const TArray<FName>& GetConfirmedIngredients() const
@@ -88,6 +99,7 @@ public:
 	}
 
 private:
+	bool IsTypeInUse(FName IngredientID) const;
 	UPROPERTY()
 	UPlayerInventoryComponent* Inventory = nullptr;
 

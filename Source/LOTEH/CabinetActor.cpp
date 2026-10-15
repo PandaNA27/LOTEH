@@ -7,6 +7,8 @@
 #include "ShopIngredientRegistrySubsystem.h"
 #include "TutorialManagerSubsystem.h"
 #include "Components/SphereComponent.h"
+#include "CraftingComponent.h"
+#include "Kismet/GameplayStatics.h"
 
 ACabinetActor::ACabinetActor()
 {
@@ -57,6 +59,15 @@ TArray<ADrawerActor*> ACabinetActor::GetDrawers() const
 
 void ACabinetActor::Interact_Implementation()
 {
+	if (APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0))
+	{
+		if (UCraftingComponent* Crafting = Player->FindComponentByClass<UCraftingComponent>())
+		{
+			if (Crafting->IsCraftInProgress())
+				return;
+		}
+	}
+
 	OnCabinetInteracted.Broadcast(this);
 
 	if (UGameInstance* GI = GetGameInstance())
@@ -127,6 +138,14 @@ void ACabinetActor::CloseCurrentDrawer()
 
 FText ACabinetActor::GetInteractionText_Implementation()
 {
+	if (APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0))
+	{
+		if (UCraftingComponent* Crafting = Player->FindComponentByClass<UCraftingComponent>())
+		{
+			if (Crafting->IsCraftInProgress())
+				return FText::FromString(TEXT("Finish your current pill first"));
+		}
+	}
 	return FText::FromString(TEXT("Press E to Interact"));
 }
 

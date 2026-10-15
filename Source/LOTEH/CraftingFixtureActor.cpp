@@ -61,3 +61,12 @@ void ACraftingFixtureActor::UpdateInteraction_Implementation(FVector2D DragDelta
 
 	OnDragUpdated(DragDelta);
 }
+
+void ACraftingFixtureActor::Interact_Implementation()
+{
+	AActor* Root = InteractionRoot ? InteractionRoot : GetAttachParentActor();
+	if (Root && Root->Implements<UInteractableInterface>())
+	{
+		IInteractableInterface::Execute_Interact(Root);
+	}
+}
