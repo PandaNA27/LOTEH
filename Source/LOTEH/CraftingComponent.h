@@ -14,6 +14,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCraftStageChanged, ECraftingStage
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCraftFinished);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTablePhaseCompleted);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnIngredientGround, FName, GroundIngredient);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnFurnaceFailed, int32, AttemptsLeft, bool, bOutOfAttempts);
 
 UCLASS(ClassGroup = (Custom), meta = (BlueprintSpawnableComponent))
 class LOTEH_API UCraftingComponent : public UActorComponent
@@ -56,6 +57,10 @@ private:
 
 	void BuildGrindQueueFromIngredients();
 
+	bool bReadyForFurnace = false; // true after molding finishes, until the furnace starts
+	bool bFurnaceFailed = false;
+	int32 FurnaceAttemptsUsed = 0;
+
 public:
 	UFUNCTION(BlueprintCallable)
 	void StartCrafting(const TMap<FName, int32>& Ingredients);
@@ -71,6 +76,9 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Crafting")
 	bool IsCraftInProgress() const { return bCraftInProgress; }
+
+	UFUNCTION(BlueprintPure, Category = "Crafting")
+	bool IsReadyForFurnace() const { return bReadyForFurnace; }
 
 	UFUNCTION(BlueprintCallable)
 	void NotifyInteractionStarted();
@@ -103,11 +111,21 @@ public:
 	}
 	void SetPowderReady(bool bReady) { bPowderReady = bReady; }
 
+	UFUNCTION(BlueprintPure)
+	bool DidFurnaceFail() const { return bFurnaceFailed; }
+
 	UPROPERTY(BlueprintAssignable)
 	FOnCraftStageChanged OnCraftStageChanged;
 
 	UPROPERTY(BlueprintAssignable)
 	FOnCraftFinished OnCraftFinished;
+
+	UPROPERTY(BlueprintAssignable)
+	FOnFurnaceFailed OnFurnaceFailed;
+
+	// -1 means unlimited
+	UFUNCTION(BlueprintPure)
+	int32 GetFurnaceAttemptsLeft() const;
 
 	UPROPERTY(BlueprintAssignable)
 	FOnTablePhaseCompleted OnTablePhaseCompleted;

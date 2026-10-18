@@ -47,4 +47,21 @@ public:
 	FVector2D FurnaceLargeZoneWidthRange = FVector2D(8.f, 14.f);
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Furnace")
 	float FurnaceRequiredCraftDuration = 15.f;
+	// Total seconds the fire may spend outside every zone before the run fails. 0 = never fail early.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Furnace")
+	float FurnaceMaxOutOfZoneSeconds = 8.f;
+	// How many furnace attempts the player gets before the run is lost. 0 = unlimited.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Furnace")
+	int32 FurnaceMaxAttempts = 3;
+	// Seconds the fire must spend inside a heat zone to complete the run.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Furnace")
+	float FurnaceRequiredTimeInZone = 10.f;
+
+	// Drain speed while OUTSIDE every zone, as a fraction of the fill speed. 0 = never drains, 1 = same speed.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Furnace")
+	float FurnaceProgressDrainMultiplier = 0.5f;
+
+	// Progress the run starts with (0 to 1). The run fails when it reaches 0.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Furnace")
+	float FurnaceStartProgress = 0.25f;
 };
