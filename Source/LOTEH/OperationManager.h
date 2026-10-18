@@ -38,6 +38,8 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnShopOpened);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnShopClosed);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnShopPhaseChanged, EShopPhase, NewPhase);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnBusinessDayEnded);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCultivationChosen, bool, bCultivate);
+
 
 UCLASS(Blueprintable)
 class LOTEH_API AOperationManager : public AActor
@@ -73,11 +75,21 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Shop Operation|Events")
 	FOnBusinessDayEnded OnBusinessDayEnded;
 
+	UPROPERTY(BlueprintAssignable, Category = "Shop Operation|Events")
+	FOnCultivationChosen OnCultivationChosen;
+
 	UFUNCTION(BlueprintCallable, Category = "Shop Operation")
 	void OpenShop();
 
 	UFUNCTION(BlueprintCallable, Category = "Shop Operation")
 	void CloseShop();
+
+	UFUNCTION(BlueprintCallable, Category = "Shop Operation")
+	void ChooseCultivation(bool bCultivate);
+
+	// Whether the shop can open now, check before the curtain interaction
+	UFUNCTION(BlueprintPure, Category = "Shop Operation")
+	bool CanOpenShop() const;
 
 	UFUNCTION(BlueprintPure, Category = "Shop Operation")
 	bool IsShopOpen() const { return bIsShopOpen; }
@@ -105,6 +117,9 @@ private:
 
 	UPROPERTY()
 	bool bIsShopOpen = false;
+
+	// Last received hour, used to detect crossing the opening hour
+	float LastHour = 0.0f;
 
 	UPROPERTY()
 	EShopPhase CurrentPhase = EShopPhase::Morning;

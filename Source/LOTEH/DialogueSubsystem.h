@@ -70,4 +70,5 @@ private:
 
 	FDialogueLine CurrentLine;
 	bool bActive = false;
+	bool bPrevShowMouseCursor = false;
 };

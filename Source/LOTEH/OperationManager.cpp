@@ -1,6 +1,7 @@
 #include "OperationManager.h"
 #include "TimeManager.h"
 #include "AudioSubsystem.h"
+#include "DialogueSubsystem.h"
 
 AOperationManager::AOperationManager()
 {
@@ -19,17 +20,34 @@ void AOperationManager::BeginPlay()
 	if (TimeManagerRef)
 	{
 		TimeManagerRef->OnTimeChanged.AddDynamic(this, &AOperationManager::HandleTimeChanged);
+		// Clock stays stopped while the shop is closed, it runs only after opening
+		TimeManagerRef->SetClockRunning(false);
 	}
+}
+
+bool AOperationManager::CanOpenShop() const
+{
+	if (bIsShopOpen || PhaseConfigs.Num() == 0 || !TimeManagerRef)
+	{
+		return false;
+	}
+
+	// Only allowed between opening hour and closing hour
+	const float Hour = TimeManagerRef->GetCurrentHour();
+	return Hour >= PhaseConfigs[0].StartHour && Hour < DayEndHour;
 }
 
 void AOperationManager::OpenShop()
 {
-	if (bIsShopOpen || PhaseConfigs.Num() == 0 || !TimeManagerRef)
+	if (!CanOpenShop())
 	{
 		return;
 	}
 
 	bIsShopOpen = true;
+
+	// The clock starts running once the shop opens
+	TimeManagerRef->SetClockRunning(true);
 
 	CurrentPhaseIndex = ResolvePhaseIndexForHour(TimeManagerRef->GetCurrentHour());
 	CurrentPhase = PhaseConfigs[CurrentPhaseIndex].Phase;
@@ -52,6 +70,12 @@ void AOperationManager::CloseShop()
 
 	bIsShopOpen = false;
 
+	// The clock stops after closing, until the next opening
+	if (TimeManagerRef)
+	{
+		TimeManagerRef->SetClockRunning(false);
+	}
+
 	if (UAudioSubsystem* Audio = UAudioSubsystem::Get(this))
 	{
 		Audio->StopBGM();
@@ -61,11 +85,29 @@ void AOperationManager::CloseShop()
 	OnBusinessDayEnded.Broadcast();
 }
 
+void AOperationManager::ChooseCultivation(bool bCultivate)
+{
+	// The night choice should never happen while the shop is open
+	if (bIsShopOpen)
+	{
+		return;
+	}
+
+	OnCultivationChosen.Broadcast(bCultivate);
+
+	if (TimeManagerRef && PhaseConfigs.Num() > 0)
+	{
+		// Jump to next morning, the clock stays stopped until the curtain is used
+		TimeManagerRef->StartNewDayAt(PhaseConfigs[0].StartHour);
+	}
+
+}
 void AOperationManager::HandleTimeChanged(float NewHour)
 {
 	if (!bIsShopOpen)
 	{
-		return; // Ignore customer order and event when the shop is not opening, but the sun (direct light) will still go on
+		// Ignore customer order and event when the shop is not opening, but the sun (direct light) will still go on
+		return; 
 	}
 
 	if (NewHour >= DayEndHour || NewHour < PhaseConfigs[0].StartHour)
@@ -80,7 +122,7 @@ void AOperationManager::HandleTimeChanged(float NewHour)
 		CurrentPhaseIndex = NewPhaseIndex;
 		CurrentPhase = PhaseConfigs[CurrentPhaseIndex].Phase;
 
-		UE_LOG(LogTemp, Warning, TEXT("[OpMgr] Phase changed -> %s, BGM = %s"),	*UEnum::GetValueAsString(CurrentPhase), *UEnum::GetValueAsString(PhaseConfigs[CurrentPhaseIndex].PhaseBGM));
+		UE_LOG(LogTemp, Warning, TEXT("[OperationManager] Phase changed -> %s, BGM = %s"),	*UEnum::GetValueAsString(CurrentPhase), *UEnum::GetValueAsString(PhaseConfigs[CurrentPhaseIndex].PhaseBGM));
 
 		OnShopPhaseChanged.Broadcast(CurrentPhase);
 		PlayCurrentPhaseBGM();
@@ -127,5 +169,3 @@ void AOperationManager::PlayCurrentPhaseBGM()
 		Audio->PlayBGM(BGM);
 	}
 }
-
-

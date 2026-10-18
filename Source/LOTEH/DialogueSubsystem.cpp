@@ -7,6 +7,7 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Blueprint/UserWidget.h"
+#include "PlayerCharacter.h"
 
 UDialogueSubsystem* UDialogueSubsystem::Get(const UObject* WorldContext)
 {
@@ -54,15 +55,19 @@ bool UDialogueSubsystem::StartDialogue(UDataTable* Table, FName StartLineId, TSu
 
 	Widget->AddToViewport(100);
 
+	bPrevShowMouseCursor = PC->bShowMouseCursor;
+
 	// During dialogue: show mouse, input goes to UI
 	FInputModeUIOnly InputMode;
 	InputMode.SetWidgetToFocus(Widget->TakeWidget());
 	PC->SetInputMode(InputMode);
 	PC->bShowMouseCursor = true;
 
+	// Only pause if the clock is running, so only then it gets resumed
 	if (bPauseClock)
 	{
-		if (ATimeManager* TM = Cast<ATimeManager>(UGameplayStatics::GetActorOfClass(World, ATimeManager::StaticClass())))
+		ATimeManager* TM = Cast<ATimeManager>(UGameplayStatics::GetActorOfClass(World, ATimeManager::StaticClass()));
+		if (TM && TM->IsClockRunning())
 		{
 			TM->SetClockRunning(false);
 			PausedTimeManager = TM;
@@ -157,9 +162,19 @@ void UDialogueSubsystem::EndDialogue()
 
 	if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
 	{
-		PC->SetInputMode(FInputModeGameOnly());
-		// If the game normally needs the mouse, set true and use GameAndUI
-		PC->bShowMouseCursor = false;
+		if (bPrevShowMouseCursor)
+		{
+			FInputModeGameAndUI RestoreMode;
+			RestoreMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
+			RestoreMode.SetHideCursorDuringCapture(false);
+			PC->SetInputMode(RestoreMode);
+			PC->bShowMouseCursor = true;
+		}
+		else
+		{
+			PC->SetInputMode(FInputModeGameOnly());
+			PC->bShowMouseCursor = false;
+		}
 	}
 
 	// Resume in-game clock
