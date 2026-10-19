@@ -2,48 +2,126 @@
 
 
 #include "TutorialManagerSubsystem.h"
+#include "DialogueSubsystem.h"
+#include "Blueprint/UserWidget.h"
 
-void UTutorialManagerSubsystem::Initialize(FSubsystemCollectionBase& Collection)
+void UTutorialManagerSubsystem::ConfigureTutorial(UDataTable* InStepsTable, UDataTable* InDialogueTable, TSubclassOf<UUserWidget> InWidgetClass, FName InOutroLineId)
 {
-	Super::Initialize(Collection);
-	BuildSteps();
+	StepsTable = InStepsTable;
+	DialogueTable = InDialogueTable;
+	DialogueWidgetClass = InWidgetClass;
+	OutroLine = InOutroLineId;
 }
 
-void UTutorialManagerSubsystem::BuildSteps()
+void UTutorialManagerSubsystem::LoadSteps()
 {
-	Steps = {
-		{ FText::FromString(TEXT("Move your mouse to look around")), "MouseMoved" },
-		{ FText::FromString(TEXT("Press 1 to open the Journal")), "JournalOpened" },
-		{ FText::FromString(TEXT("Check the Pill Recipes to make a Pill")), "JournalTabViewed" },
-		{ FText::FromString(TEXT("Press WASD to walk around")), "PlayerMoved" },
-		{ FText::FromString(TEXT("Walk to the Cabinet")), "NearCabinet" },
-		{ FText::FromString(TEXT("Press E to interact with the Cabinet")), "CabinetOpened" },
-		{ FText::FromString(TEXT("Left Click on an ingredient to take it")), "IngredientTaken" },
-		{ FText::FromString(TEXT("Left Click the minus button at the bottom ingredient slot to return an ingredient")), "IngredientReturned" },
-		{ FText::FromString(TEXT("Press Proceed to collect Ingredients")), "Proceeded" },
-		{ FText::FromString(TEXT("Go to the Pill Production Table and Press E")), "TableOpened" },
-		{ FText::FromString(TEXT("Click and drag the ingredient to the grinder and grind it")), "IngredientGround" },
-		{ FText::FromString(TEXT("Move up, down, left, right to mix ingredients")), "MixingDone" },
-		{ FText::FromString(TEXT("Move up and down to mould the pills")), "MoldingDone" },
-		{ FText::FromString(TEXT("Congratz you finished making a traditional pill! More to come soon!")), "TableCraftDone" },
-		//{ FText::FromString(TEXT("Click on the right second drawer on the 3rd shelf to go to the furnace room")), "FurnaceEntered" },
-		//{ FText::FromString(TEXT("Use spacebar to maintain the fire for the furnace")), "FurnaceMaintained" },
-	};
+	Steps.Reset();
+	if (!StepsTable)
+	{
+		return;
+	}
+
+	StepsTable->ForeachRow<FTutorialStep>(TEXT("LoadSteps"), [this](const FName& Key, const FTutorialStep& Row)
+		{
+			Steps.Add(Row);
+		});
+
+	// Row order is not guaranteed, so sort by the Order column
+	Steps.Sort([](const FTutorialStep& A, const FTutorialStep& B)
+		{
+			return A.Order < B.Order;
+		});
 }
 
 void UTutorialManagerSubsystem::StartTutorial()
 {
+	LoadSteps();
+	if (Steps.Num() == 0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Tutorial] No steps loaded!"));
+		return;
+	}
+
 	CurrentStepIndex = 0;
 	bActive = true;
-	OnTutorialStepChanged.Broadcast(GetCurrentStepText());
+	
+	// Listen for dialogue end to know when to accept actions
+	if (UDialogueSubsystem* Dialogue = UDialogueSubsystem::Get(this))
+	{
+		Dialogue->OnDialogueEnded.AddUniqueDynamic(this, &UTutorialManagerSubsystem::HandleDialogueEnded);
+	}
+
+	BeginStep();
+}
+
+void UTutorialManagerSubsystem::BeginStep()
+{
+	CurrentProgress = 0.0f;
+	bAcceptingActions = false;
+
+	// Set the flag first so a dialogue that ends instantly is not missed
+	bPlayingIntro = true;
+	if (Steps.IsValidIndex(CurrentStepIndex) && PlayDialogue(Steps[CurrentStepIndex].IntroLineId))
+	{
+		return; // Wait for the action after the dialogue ends
+	}
+
+	bPlayingIntro = false;
+	BeginWaitingForAction();
+}
+
+void UTutorialManagerSubsystem::BeginWaitingForAction()
+{
+	bAcceptingActions = true;
+	OnTutorialStepChanged.Broadcast(GetCurrentStepText()); //HUD hint shows only now
+}
+
+void UTutorialManagerSubsystem::HandleDialogueEnded()
+{
+	// Only react to the end of a step intro dialogue
+	if (!bPlayingIntro)
+	{
+		return;
+	}
+
+	bPlayingIntro = false;
+	BeginWaitingForAction();
+}
+
+bool UTutorialManagerSubsystem::PlayDialogue(FName LineId)
+{
+	if (LineId.IsNone() || !DialogueTable || !DialogueWidgetClass)
+	{
+		return false;
+	}
+
+	UDialogueSubsystem* Dialogue = UDialogueSubsystem::Get(this);
+	return Dialogue && Dialogue->StartDialogue(DialogueTable, LineId, DialogueWidgetClass, true);
 }
 
 void UTutorialManagerSubsystem::NotifyAction(FName ActionID)
 {
-	if (!bActive || !Steps.IsValidIndex(CurrentStepIndex))
+	// Ignore any action received during dialogue
+	if (!bActive || !bAcceptingActions || !Steps.IsValidIndex(CurrentStepIndex))
 		return;
 
 	if (Steps[CurrentStepIndex].RequiredActionID == ActionID)
+	{
+		AdvanceStep();
+	}
+}
+
+void UTutorialManagerSubsystem::NotifyActionProgress(FName ActionID, float Amount)
+{
+	if (!bActive || !bAcceptingActions || !Steps.IsValidIndex(CurrentStepIndex))
+		return;
+
+	if (Steps[CurrentStepIndex].RequiredActionID != ActionID)
+		return;
+
+	CurrentProgress += Amount;
+
+	if (CurrentProgress >= Steps[CurrentStepIndex].RequiredAmount)
 	{
 		AdvanceStep();
 	}
@@ -55,12 +133,14 @@ void UTutorialManagerSubsystem::AdvanceStep()
 
 	if (Steps.IsValidIndex(CurrentStepIndex))
 	{
-		OnTutorialStepChanged.Broadcast(GetCurrentStepText());
+		BeginStep();
 	}
 	else
 	{
 		bActive = false;
+		bAcceptingActions = false;
 		OnTutorialFinished.Broadcast();
+		PlayDialogue(OutroLine); //Congratulation dialogue after the tutorial
 	}
 }
 

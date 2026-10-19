@@ -65,6 +65,12 @@ public:
 	float GetCurrentHour() const { return CurrentHour; }
 
 	UFUNCTION(BlueprintPure, Category = "Time Of a Day")
+	bool IsClockRunning() const { return bClockRunning; }
+
+	UFUNCTION(BlueprintCallable, Category = "Time Of a Day")
+	void StartNewDayAt(float NewHour);
+
+	UFUNCTION(BlueprintPure, Category = "Time Of a Day")
 	int32 GetCurrentDay() const { return CurrentDay; }
 
 private:

@@ -104,7 +104,8 @@ void APlayerCharacter::Move(const FInputActionValue& Value)
 	{
 		if (UTutorialManagerSubsystem* Tutorial = GI->GetSubsystem<UTutorialManagerSubsystem>())
 		{
-			Tutorial->NotifyAction(FName("PlayerMoved"));
+			const float MovedDistance = GetVelocity().Size() * GetWorld()->GetDeltaSeconds();
+			Tutorial->NotifyActionProgress(FName("PlayerMoved"), MovedDistance);
 		}
 	}
 }
@@ -123,7 +124,7 @@ void APlayerCharacter::Look(const FInputActionValue& Value)
 	{
 		if (UTutorialManagerSubsystem* Tutorial = GI->GetSubsystem<UTutorialManagerSubsystem>())
 		{
-			Tutorial->NotifyAction(FName("MouseMoved"));
+			Tutorial->NotifyActionProgress(FName("MouseMoved"), lookAxisVector.Size());
 		}
 	}
 }
