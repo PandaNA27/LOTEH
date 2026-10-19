@@ -54,6 +54,18 @@ public:
 	UFUNCTION(BlueprintPure)
 	EFireLevel GetDominantFireLevel() const;
 
+	UFUNCTION(BlueprintPure)
+	bool DidFail() const { return bFailed; }
+
+	UFUNCTION(BlueprintPure)
+	float GetOutOfZoneTime() const { return TimeOutOfZone; }
+
+	UFUNCTION(BlueprintPure)
+	float GetOutOfZoneLimit() const;
+
+	UFUNCTION(BlueprintPure)
+	float GetProgress() const { return Progress; }
+
 	UFUNCTION(BlueprintCallable)
 	void SetExternalDrainMultiplier(float Multiplier) { ExternalDrainMultiplier = FMath::Max(Multiplier, 0.f); }
 
@@ -70,6 +82,9 @@ private:
 	bool bIsHolding = false;
 	float ElapsedTime = 0.0f;
 	float ExternalDrainMultiplier = 1.0f;
+	bool bFailed = false;
+	float TimeOutOfZone = 0.f;
+	float Progress = 0.25f;
 
 	TMap<EFireLevel, float> TimeInZone;
 
