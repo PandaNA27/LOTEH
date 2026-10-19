@@ -77,6 +77,12 @@ private:
 	UFUNCTION()
 	void HandleDialogueEnded();
 
+	// Play the step intro dialogue after a short delay
+	void PlayStepIntro();
+
+	// Play the outro dialogue after a short delay
+	void PlayOutro();
+
 	UPROPERTY()
 	TArray<FTutorialStep> Steps;
 
@@ -99,4 +105,10 @@ private:
 	bool bPlayingIntro = false;	// Whether a step intro dialogue is playing
 
 	float CurrentProgress = 0.0f;
+
+	FTimerHandle IntroDelayHandle;
+	FTimerHandle OutroDelayHandle;
+
+	// Delay so a menu that just closed can finish resetting the input mode
+	float IntroDelay = 0.4f;
 };

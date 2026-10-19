@@ -4,6 +4,8 @@
 #include "TutorialManagerSubsystem.h"
 #include "DialogueSubsystem.h"
 #include "Blueprint/UserWidget.h"
+#include "Engine/World.h"
+#include "TimerManager.h"
 
 void UTutorialManagerSubsystem::ConfigureTutorial(UDataTable* InStepsTable, UDataTable* InDialogueTable, TSubclassOf<UUserWidget> InWidgetClass, FName InOutroLineId)
 {
@@ -59,15 +61,39 @@ void UTutorialManagerSubsystem::BeginStep()
 	CurrentProgress = 0.0f;
 	bAcceptingActions = false;
 
-	// Set the flag first so a dialogue that ends instantly is not missed
-	bPlayingIntro = true;
-	if (Steps.IsValidIndex(CurrentStepIndex) && PlayDialogue(Steps[CurrentStepIndex].IntroLineId))
+	// If no intro dialogue: wait for the action right away
+	if (!Steps.IsValidIndex(CurrentStepIndex) || Steps[CurrentStepIndex].IntroLineId.IsNone())
 	{
-		return; // Wait for the action after the dialogue ends
+		bPlayingIntro = false;
+		BeginWaitingForAction();
+		return;
 	}
 
-	bPlayingIntro = false;
-	BeginWaitingForAction();
+	// Wait briefly so a menu that just closed can finish resetting the input mode
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().SetTimer(IntroDelayHandle, this, &UTutorialManagerSubsystem::PlayStepIntro, IntroDelay, false);
+	}
+	else
+	{
+		PlayStepIntro();
+	}
+}
+
+void UTutorialManagerSubsystem::PlayStepIntro()
+{
+	if (!bActive || !Steps.IsValidIndex(CurrentStepIndex))
+	{
+		return;
+	}
+
+	// Set the flag first so a dialogue that ends instantly is not missed
+	bPlayingIntro = true;
+	if (!PlayDialogue(Steps[CurrentStepIndex].IntroLineId))
+	{
+		bPlayingIntro = false;
+		BeginWaitingForAction();
+	}
 }
 
 void UTutorialManagerSubsystem::BeginWaitingForAction()
@@ -139,12 +165,26 @@ void UTutorialManagerSubsystem::AdvanceStep()
 	{
 		bActive = false;
 		bAcceptingActions = false;
-		OnTutorialFinished.Broadcast();
-		PlayDialogue(OutroLine); //Congratulation dialogue after the tutorial
+		OnTutorialFinished.Broadcast();		
+
+		// The outro is delayed as well
+		if (UWorld* World = GetWorld())
+		{
+			World->GetTimerManager().SetTimer(OutroDelayHandle, this, &UTutorialManagerSubsystem::PlayOutro, IntroDelay, false);
+		}
+		else
+		{
+			PlayOutro();
+		}
 	}
 }
 
 FText UTutorialManagerSubsystem::GetCurrentStepText() const
 {
 	return Steps.IsValidIndex(CurrentStepIndex) ? Steps[CurrentStepIndex].StepText : FText::GetEmpty();
+}
+
+void UTutorialManagerSubsystem::PlayOutro()
+{
+	PlayDialogue(OutroLine); // Congratulation dialogue after the tutorial
 }
