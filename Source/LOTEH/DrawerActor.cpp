@@ -6,6 +6,8 @@
 #include "StorageComponent.h"
 #include "ItemData.h"
 #include "TutorialManagerSubsystem.h"
+#include "CraftingComponent.h"
+#include "Kismet/GameplayStatics.h"
 
 ADrawerActor::ADrawerActor()
 {
@@ -40,12 +42,21 @@ void ADrawerActor::Interact_Implementation()
 		OpenDrawer();*/
 	if (IsSecretMechanism)
 	{
+		// Locked until molding is done (closing an already-open door is still allowed)
+		if (!IsFurnaceReady() && !IsOpen)
+		{
+			return;
+		}
 		OnSecretMechanismTriggered.Broadcast(this);
 
 		if (IsOpen)
+		{
 			CloseDrawer();
+		}
 		else
+		{
 			OpenDrawer();
+		}
 
 		return;
 	}
@@ -110,11 +121,25 @@ UStorageComponent* ADrawerActor::GetStorageComponent() const
 	return Storage;
 }
 
+bool ADrawerActor::IsFurnaceReady() const
+{
+	if (APawn* Player = UGameplayStatics::GetPlayerPawn(this, 0))
+	{
+		if (UCraftingComponent* Crafting = Player->FindComponentByClass<UCraftingComponent>())
+		{
+			return Crafting->IsReadyForFurnace();
+		}
+	}
+	return false;
+}
+
 FText ADrawerActor::GetInteractionText_Implementation()
 {
 	if (IsSecretMechanism)
 	{
-		return FText::FromString(TEXT("[LOCKED] Press E to Enter Furnace Room"));
+		return IsFurnaceReady()
+			? FText::FromString(TEXT("Press E to Enter Furnace Room"))
+			: FText::FromString(TEXT("[LOCKED] Finish your pill at the table first"));
 	}
 	// Normal drawer: show the cabinet's prompt instead.
 	if (AActor* Root = ResolveInteractionRoot())

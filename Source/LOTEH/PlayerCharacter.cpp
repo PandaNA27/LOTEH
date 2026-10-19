@@ -78,6 +78,12 @@ void APlayerCharacter::SetupPlayerInputComponent(UInputComponent* PlayerInputCom
 		
 		if (IA_MouseDelta)
 			EIC->BindAction(IA_MouseDelta, ETriggerEvent::Triggered, this, &APlayerCharacter::MouseMove);
+
+		if (IA_Space)
+		{
+			EIC->BindAction(IA_Space, ETriggerEvent::Started, this, &APlayerCharacter::FurnaceHoldPressed);
+			EIC->BindAction(IA_Space, ETriggerEvent::Completed, this, &APlayerCharacter::FurnaceHoldReleased);
+		}
 	}
 }
 
@@ -196,6 +202,11 @@ EPlayerMode APlayerCharacter::GetPlayerMode() const
 
 void APlayerCharacter::RegisterMenuOpened(EPlayerMode Mode)
 {
+	if (CraftingComponent && CraftingComponent->GetCurrentStage() == ECraftingStage::Furnace)
+	{
+		CraftingComponent->NotifyInteractionStopped();
+	}
+
 	OpenMenuCount++;
 	SetPlayerMode(Mode);
 
@@ -214,7 +225,10 @@ void APlayerCharacter::RegisterMenuClosed()
 
 	if (OpenMenuCount == 0)
 	{
-		SetPlayerMode(EPlayerMode::Default);
+		//SetPlayerMode(EPlayerMode::Default);
+		const ECraftingStage Stage = CraftingComponent ? CraftingComponent->GetCurrentStage() : ECraftingStage::None;
+		const bool bCraftingActive = (Stage != ECraftingStage::None && Stage != ECraftingStage::Completed);
+		SetPlayerMode(bCraftingActive ? EPlayerMode::Crafting : EPlayerMode::Default);
 
 		if (APlayerController* PC = Cast<APlayerController>(GetController()))
 		{
@@ -225,3 +239,23 @@ void APlayerCharacter::RegisterMenuClosed()
 	}
 }
 
+void APlayerCharacter::FurnaceHoldPressed()
+{
+	UE_LOG(LogTemp, Warning, TEXT("FurnaceHoldPressed: Mode=%d Stage=%d"),
+		(int32)CurrentMode,
+		CraftingComponent ? (int32)CraftingComponent->GetCurrentStage() : -1);
+	if (CurrentMode == EPlayerMode::Crafting && CraftingComponent
+		&& CraftingComponent->GetCurrentStage() == ECraftingStage::Furnace)
+	{
+		CraftingComponent->NotifyInteractionStarted();
+	}
+}
+
+void APlayerCharacter::FurnaceHoldReleased()
+{
+	// Release even when a menu is open, so the fire can never get stuck "held".
+	if (CraftingComponent && CraftingComponent->GetCurrentStage() == ECraftingStage::Furnace)
+	{
+		CraftingComponent->NotifyInteractionStopped();
+	}
+}

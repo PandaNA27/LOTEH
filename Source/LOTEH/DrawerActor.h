@@ -47,14 +47,12 @@ private:
 	UPROPERTY(EditAnywhere, Category="Drawer")
 	bool IsOpen;
 
-	UPROPERTY(EditAnywhere, Category = "Drawer_Secret")
-	bool IsSecretMechanism = false;
-
 public:
 	virtual void Interact_Implementation() override;
 	virtual FText GetInteractionText_Implementation() override;
 	// Returns the actor that should actually handle interaction (the cabinet), or nullptr for none.
 	AActor* ResolveInteractionRoot() const;
+	bool IsFurnaceReady() const;
 	void OpenDrawer();
 	void CloseDrawer();
 
@@ -69,6 +67,9 @@ public:
 
 	UPROPERTY(BlueprintAssignable, Category = "Drawer")
 	FOnDrawerClosed OnDrawerClosed;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Drawer_Secret")
+	bool IsSecretMechanism = false;
 
 	UPROPERTY(BlueprintAssignable, Category = "Drawer_Secret")
 	FOnSecretMechanismTriggered OnSecretMechanismTriggered;

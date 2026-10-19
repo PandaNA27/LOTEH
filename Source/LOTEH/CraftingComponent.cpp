@@ -11,7 +11,8 @@
 
 UCraftingComponent::UCraftingComponent()
 {
-	PrimaryComponentTick.bCanEverTick = false;
+	PrimaryComponentTick.bCanEverTick = true;
+	PrimaryComponentTick.bStartWithTickEnabled = false;
 	CurrentStage = ECraftingStage::None;
 }
 
@@ -47,6 +48,8 @@ void UCraftingComponent::StartCrafting(const TMap<FName, int32>& Ingredients)
 		return;
 	}
 	bCraftInProgress = true;
+	bReadyForFurnace = false;
+	FurnaceAttemptsUsed = 0;
 	CurrentIngredients = Ingredients;
 	BuildGrindQueueFromIngredients();
 	bPowderReady = false;
@@ -76,14 +79,23 @@ void UCraftingComponent::ChangeStage(ECraftingStage NewStage)
 void UCraftingComponent::EndCraftSession()
 {
 	// Call this when the whole craft is over (furnace done or failed, result shown).
+	bReadyForFurnace = false;
 	bCraftInProgress = false;
 	CurrentIngredients.Empty();
 	bPowderReady = false;
+	FurnaceAttemptsUsed = 0;
 	ChangeStage(ECraftingStage::None);
 }
 
 void UCraftingComponent::EnterFurnaceStage()
 {
+	if (!bReadyForFurnace)
+	{
+		return;
+	}
+
+	bReadyForFurnace = false;
+	bFurnaceFailed = false;
 	ChangeStage(ECraftingStage::Furnace);
 }
 
@@ -110,6 +122,7 @@ void UCraftingComponent::HandleStateFinished()
 	case ECraftingStage::Molding:
 		// Route through ChangeStage (instead of manually clearing CurrentState/CurrentStage)
 		// so OnCraftStageChanged(None) fires consistently — APlayerCharacter relies on that broadcast to know when to drop back into EPlayerMode::Default.
+		bReadyForFurnace = true;
 		ChangeStage(ECraftingStage::None);
 		OnTablePhaseCompleted.Broadcast();
 		if (UGameInstance* GI = GetWorld()->GetGameInstance())
@@ -123,8 +136,35 @@ void UCraftingComponent::HandleStateFinished()
 		break;
 
 	case ECraftingStage::Furnace:
+	{
+		bool bFailed = false;
+		if (UFurnaceState* Furnace = Cast<UFurnaceState>(CurrentState))
+		{
+			bFailed = Furnace->DidFail();
+		}
+		bFurnaceFailed = bFailed;
+
+		if (bFailed)
+		{
+			FurnaceAttemptsUsed++;
+			const int32 MaxAttempts = TuningData ? TuningData->FurnaceMaxAttempts : 3;
+			const bool bOut = MaxAttempts > 0 && FurnaceAttemptsUsed >= MaxAttempts;
+
+			if (!bOut)
+			{
+				// Pill is kept. Give control back so the player can press E on the furnace to retry.
+				bReadyForFurnace = true;
+				ChangeStage(ECraftingStage::None);
+				OnFurnaceFailed.Broadcast(GetFurnaceAttemptsLeft(), false);
+				break;
+			}
+
+			OnFurnaceFailed.Broadcast(0, true);
+		}
+
 		ChangeStage(ECraftingStage::Completed);
 		break;
+	}
 
 	default:
 		break;
@@ -184,4 +224,14 @@ bool UCraftingComponent::AdvanceGrindQueue()
 	GrindQueue.Remove(CurrentGrindIngredient);
 	CurrentGrindIngredient = NAME_None;
 	return GrindQueue.Num() > 0;
+}
+
+int32 UCraftingComponent::GetFurnaceAttemptsLeft() const
+{
+	const int32 MaxAttempts = TuningData ? TuningData->FurnaceMaxAttempts : 3;
+	if (MaxAttempts <= 0)
+	{
+		return -1;
+	}
+	return FMath::Max(MaxAttempts - FurnaceAttemptsUsed, 0);
 }
