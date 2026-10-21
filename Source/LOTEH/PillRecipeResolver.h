@@ -37,7 +37,8 @@ public:
 		EPillBakeResult BakeResult,
 		//int32 PlayerCultivationLevel,
 		const TArray<FName>& MysterySideEffectPool,
-		int32 DistinctSideEffectMysteryThreshold = 3
+		int32 DistinctSideEffectMysteryThreshold = 3,
+		float StaffFeeRate = 0.1f
 	);
 
 private:
@@ -46,4 +47,7 @@ private:
 	static int32 CountDistinctSideEffects(const TMap<FName, int32>& UsedIngredients, const TMap<FName, UItemData*>& IngredientDatabase);
 
 	static FName FindDominantFlavourIngredient(const TMap<FName, int32>& UsedIngredients, const UPillRecipeData* Recipe);
+
+	static int32 CalcIngredientPrice(const TMap<FName, int32>& UsedIngredients, const TMap<FName, UItemData*>& IngredientDatabase, float StaffFeeRate);
+
 };
