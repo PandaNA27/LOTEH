@@ -32,6 +32,10 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Recipe")
 	FText BasePillName;
 
+	// Fixed price when made strictly by the recipe
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Recipe")
+	int32 Price = 0;
+
 	//The exact set of ingredient TYPES this recipe needs (quantities are minimums).
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Recipe")
 	TArray<FPillRecipeRequirement> Requirements;

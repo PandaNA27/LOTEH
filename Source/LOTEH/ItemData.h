@@ -55,6 +55,17 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	int32 Price = 0;
+	
+	// Price is for this many pieces, e.g. Red Date: Price=1, PriceBundleSize=4
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	int32 PriceBundleSize = 1;
+
+	// Price per piece, used by pill price calculation
+	UFUNCTION(BlueprintPure, Category = "Item")
+	float GetUnitPrice() const
+	{
+		return PriceBundleSize > 0 ? static_cast<float>(Price) / PriceBundleSize : static_cast<float>(Price);
+	}
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	FString Description;
