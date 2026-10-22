@@ -12,6 +12,10 @@ void UFurnaceState::EnterState()
 	bIsHolding = false;
 	ExternalDrainMultiplier = 1.0f;
 	TimeInZone.Empty();
+	bFailed = false;
+	TimeOutOfZone = 0.f;
+	const UCraftingTuningData* T = GetTuning();
+	Progress = T ? FMath::Clamp(T->FurnaceStartProgress, 0.01f, 0.99f) : 0.25f;
 	GenerateZones();
 }
 
@@ -47,7 +51,7 @@ void UFurnaceState::GenerateZones()
 
 	const float RemainingGap = UsableLength - TotalZoneWidth;
 
-	float Cut1 = FMath::FRandRange(0.f, RemainingGap);
+	/*float Cut1 = FMath::FRandRange(0.f, RemainingGap);
 	float Cut2 = FMath::FRandRange(0.f, RemainingGap);
 	if (Cut1 > Cut2) 
 		Swap(Cut1, Cut2);
@@ -66,6 +70,19 @@ void UFurnaceState::GenerateZones()
 	Cursor = MidZone.End + Gap2;
 
 	HighZone.Start = Cursor;  
+	HighZone.End = Cursor + LargeWidth;*/
+
+	float Cursor = UsableStart + FMath::FRandRange(0.f, RemainingGap);
+
+	SmallZone.Start = Cursor;
+	SmallZone.End = Cursor + SmallWidth;
+	Cursor = SmallZone.End;
+
+	MidZone.Start = Cursor;
+	MidZone.End = Cursor + MediumWidth;
+	Cursor = MidZone.End;
+
+	HighZone.Start = Cursor;
 	HighZone.End = Cursor + LargeWidth;
 }
 
@@ -91,16 +108,49 @@ void UFurnaceState::UpdateState(float DeltaTime)
 	const UCraftingTuningData* T = GetTuning();
 	const float Rise = T ? T->FurnaceRiseSpeed : 40.f;
 	const float Fall = T ? T->FurnaceFallSpeed : 25.f;
-	const float RequiredDuration = T ? T->FurnaceRequiredCraftDuration : 15.f;
+	//const float RequiredDuration = T ? T->FurnaceRequiredCraftDuration : 15.f;
+	const float RequiredTime = T ? FMath::Max(T->FurnaceRequiredTimeInZone, 0.1f) : 10.f;
+	const float DrainMult = T ? T->FurnaceProgressDrainMultiplier : 0.5f;
 
 	const float Speed = bIsHolding ? Rise : -Fall * ExternalDrainMultiplier;
 	FireHeight = FMath::Clamp(FireHeight + Speed * DeltaTime, 0.0f, 100.0f);
-	TimeInZone.FindOrAdd(EvaluateZoneAt(FireHeight)) += DeltaTime;
-	OnFireHeightChanged.Broadcast(FireHeight);
+	//TimeInZone.FindOrAdd(EvaluateZoneAt(FireHeight)) += DeltaTime;
+	const EFireLevel CurrentZone = EvaluateZoneAt(FireHeight);
+	TimeInZone.FindOrAdd(CurrentZone) += DeltaTime;
+	if (CurrentZone == EFireLevel::Invalid)
+	{
+		TimeOutOfZone += DeltaTime;
+	}
+	/*OnFireHeightChanged.Broadcast(FireHeight);
+	const float MaxOut = T ? T->FurnaceMaxOutOfZoneSeconds : 8.f;
+	if (MaxOut > 0.f && TimeOutOfZone >= MaxOut)
+	{
+		bFailed = true;
+		FinishState();
+		return;
+	}
 	ElapsedTime += DeltaTime;
 	if (ElapsedTime >= RequiredDuration)
 	{
 		FinishState();
+	}*/
+	const float Step = DeltaTime / RequiredTime;
+	Progress += (CurrentZone != EFireLevel::Invalid) ? Step : -Step * DrainMult;
+	Progress = FMath::Clamp(Progress, 0.f, 1.f);
+
+	ElapsedTime += DeltaTime;
+	OnFireHeightChanged.Broadcast(FireHeight);
+
+	if (Progress >= 1.f)
+	{
+		FinishState();
+		return;
+	}
+	if (Progress <= 0.f)
+	{
+		bFailed = true;
+		FinishState();
+		return;
 	}
 }
 
@@ -140,4 +190,10 @@ EFireLevel UFurnaceState::GetDominantFireLevel() const
 ECraftingStage UFurnaceState::GetStage() const 
 { 
 	return ECraftingStage::Furnace; 
+}
+
+float UFurnaceState::GetOutOfZoneLimit() const
+{
+	const UCraftingTuningData* T = GetTuning();
+	return T ? T->FurnaceMaxOutOfZoneSeconds : 8.f;
 }

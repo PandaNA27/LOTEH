@@ -61,3 +61,11 @@ void ATimeManager::UpdateSunRotation()
 	}
 	SunLight->SetActorRotation(FRotator(TargetPitch, SunYawDegrees, 0.0f));
 }
+
+void ATimeManager::StartNewDayAt(float NewHour)
+{
+	// Jumping days skips midnight, so bump the day manually
+	CurrentDay++;
+	OnNewDayStarted.Broadcast(CurrentDay);
+	SetTimeOfDay(NewHour);
+}

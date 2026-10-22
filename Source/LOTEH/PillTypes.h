@@ -46,4 +46,8 @@ struct FPillOutcome
 	//Which recipe this matched, if any (for UI / journal unlock tracking)
 	UPROPERTY(BlueprintReadOnly, Category = "Pill")
 	FName MatchedRecipeID = NAME_None;
+
+	// Amount the customer pays
+	UPROPERTY(BlueprintReadOnly, Category = "Pill")
+	int32 Price = 0;
 };

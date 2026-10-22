@@ -27,9 +27,11 @@ FPillOutcome UPillRecipeResolver::ResolvePillOutcome(
 	EPillBakeResult BakeResult,
 	//int32 PlayerCultivationLevel,
 	const TArray<FName>& MysterySideEffectPool,
-	int32 DistinctSideEffectMysteryThreshold)
+	int32 DistinctSideEffectMysteryThreshold,
+	float StaffFeeRate)
 {
 	FPillOutcome Outcome;
+	Outcome.Price = CalcIngredientPrice(UsedIngredients, IngredientDatabase, StaffFeeRate);
 
 	// --- Rule: bake quality overrides everything else ---
 	// Overcooked/undercooked pills are a furnace-timing problem, not a recipe problem, so they short-circuit before we even look at what ingredients were used.
@@ -104,6 +106,7 @@ FPillOutcome UPillRecipeResolver::ResolvePillOutcome(
 
 		Outcome.OutcomeType = EPillOutcomeType::NamedRecipe;
 		Outcome.MatchedRecipeID = MatchedRecipe->RecipeID;
+		Outcome.Price = MatchedRecipe->Price;
 
 		const FName DominantIngredientID = FindDominantFlavourIngredient(UsedIngredients, MatchedRecipe);
 		const UItemData* const* FlavourPtr = IngredientDatabase.Find(DominantIngredientID);
@@ -216,4 +219,20 @@ FName UPillRecipeResolver::FindDominantFlavourIngredient(const TMap<FName, int32
 	}
 
 	return BestIngredient;
+}
+
+int32 UPillRecipeResolver::CalcIngredientPrice(const TMap<FName, int32>& UsedIngredients, const TMap<FName, UItemData*>& IngredientDatabase, float StaffFeeRate)
+{
+	float Total = 0.0f;
+	for (const auto& Pair : UsedIngredients)
+	{
+		const UItemData* const* IngredientPtr = IngredientDatabase.Find(Pair.Key);
+		if (IngredientPtr && *IngredientPtr)
+		{
+			Total += (*IngredientPtr)->GetUnitPrice() * Pair.Value;
+		}
+	}
+
+	// Add staff fee then round up; minus 0.0001 so float error doesn't turn 11.0000002 into 12
+	return FMath::Max(0, FMath::CeilToInt(Total * (1.0f + StaffFeeRate) - 0.0001f));
 }
