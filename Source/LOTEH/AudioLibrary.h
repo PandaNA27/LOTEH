@@ -20,7 +20,10 @@ enum class ELotehSFX : uint8
 {
 	None            UMETA(DisplayName = "None"),
 	CustomerEnter   UMETA(DisplayName = "Customer Enter"),
-	OrderComplete   UMETA(DisplayName = "Order Complete")
+	OrderComplete   UMETA(DisplayName = "Order Complete"),
+	WindChime		UMETA(DisplayName = "Wind Chime"),
+	Grinding		UMETA(DisplayName = "Grinding"),
+	TempleBell		UMETA(DisplayName = "Temple Bell")
 };
 
 UCLASS(BlueprintType)

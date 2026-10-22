@@ -58,6 +58,11 @@ void UTutorialManagerSubsystem::StartTutorial()
 
 void UTutorialManagerSubsystem::BeginStep()
 {
+	if (Steps.IsValidIndex(CurrentStepIndex))
+	{
+		OnTutorialStepStarted.Broadcast(Steps[CurrentStepIndex].StepID);
+	}
+
 	CurrentProgress = 0.0f;
 	bAcceptingActions = false;
 
@@ -99,6 +104,12 @@ void UTutorialManagerSubsystem::PlayStepIntro()
 void UTutorialManagerSubsystem::BeginWaitingForAction()
 {
 	bAcceptingActions = true;
+
+	if (Steps.IsValidIndex(CurrentStepIndex))
+	{
+		OnTutorialStepReady.Broadcast(Steps[CurrentStepIndex].StepID);
+	}
+
 	OnTutorialStepChanged.Broadcast(GetCurrentStepText()); //HUD hint shows only now
 }
 

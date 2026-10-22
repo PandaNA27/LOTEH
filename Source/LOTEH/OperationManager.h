@@ -63,6 +63,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop Operation", meta = (ClampMin = "0.0", ClampMax = "24.0"))
 	float DayEndHour = 18.0f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop Operation")
+	ELotehSFX PhaseChangeSFX = ELotehSFX::None;
+
 	UPROPERTY(BlueprintAssignable, Category = "Shop Operation|Events")
 	FOnShopOpened OnShopOpened;
 
@@ -127,4 +130,11 @@ private:
 	int32 CurrentPhaseIndex = 0;
 
 	void PlayCurrentPhaseBGM();
+	void PlayPhaseChangeSFX();
+
+	UFUNCTION()
+	void HandleTutorialFinished();
+
+	// Clock runs only while the shop is open and no tutorial is active
+	void UpdateClockState();
 };

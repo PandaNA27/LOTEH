@@ -21,6 +21,10 @@ struct FTutorialStep : public FTableRowBase // One row of the tutorial steps tab
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	FText StepText;
 
+	// Scene scripts use this to know which step is running
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	FName StepID;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	FName RequiredActionID;
 
@@ -34,6 +38,7 @@ struct FTutorialStep : public FTableRowBase // One row of the tutorial steps tab
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnTutorialStepChanged, FText, StepText);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTutorialFinished);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnTutorialStepStage, FName, StepID);
 
 UCLASS()
 class LOTEH_API UTutorialManagerSubsystem : public UGameInstanceSubsystem
@@ -65,6 +70,14 @@ public:
 
 	UPROPERTY(BlueprintAssignable)
 	FOnTutorialFinished OnTutorialFinished;
+
+	// Fired when a step begins (before its intro dialogue)
+	UPROPERTY(BlueprintAssignable)
+	FOnTutorialStepStage OnTutorialStepStarted;
+
+	// Fired when the intro is done and the step accepts actions
+	UPROPERTY(BlueprintAssignable)
+	FOnTutorialStepStage OnTutorialStepReady;
 
 private:
 	// Read the steps table and sort it
