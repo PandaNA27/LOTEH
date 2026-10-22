@@ -126,17 +126,6 @@ bool UIngredientSelectionComponent::RemoveQuantity(FName IngredientID)
 
 	OnSelectionChanged.Broadcast();
 
-	if (AActor* Owner = GetOwner())
-	{
-		if (UGameInstance* GI = Owner->GetGameInstance())
-		{
-			if (UTutorialManagerSubsystem* Tutorial = GI->GetSubsystem<UTutorialManagerSubsystem>())
-			{
-				Tutorial->NotifyAction(FName("IngredientReturned"));
-			}
-		}
-	}
-
 	return true;
 }
 

@@ -162,6 +162,14 @@ void UCraftingComponent::HandleStateFinished()
 			OnFurnaceFailed.Broadcast(0, true);
 		}
 
+		if (UGameInstance* GI = GetWorld()->GetGameInstance())
+		{
+			if (UTutorialManagerSubsystem* Tutorial = GI->GetSubsystem<UTutorialManagerSubsystem>())
+			{
+				Tutorial->NotifyAction(FName("FurnaceDone"));
+			}
+		}
+
 		ChangeStage(ECraftingStage::Completed);
 		break;
 	}

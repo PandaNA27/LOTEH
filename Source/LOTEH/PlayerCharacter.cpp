@@ -99,15 +99,6 @@ void APlayerCharacter::Move(const FInputActionValue& Value)
 	//Move towards camera face angle
 	AddMovementInput(FRotationMatrix(yawRotation).GetUnitAxis(EAxis::X), movementVector.Y);
 	AddMovementInput(FRotationMatrix(yawRotation).GetUnitAxis(EAxis::Y), movementVector.X);
-
-	if (UGameInstance* GI = GetGameInstance())
-	{
-		if (UTutorialManagerSubsystem* Tutorial = GI->GetSubsystem<UTutorialManagerSubsystem>())
-		{
-			const float MovedDistance = GetVelocity().Size() * GetWorld()->GetDeltaSeconds();
-			Tutorial->NotifyActionProgress(FName("PlayerMoved"), MovedDistance);
-		}
-	}
 }
 
 void APlayerCharacter::Look(const FInputActionValue& Value)

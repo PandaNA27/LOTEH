@@ -2,6 +2,7 @@
 #include "TimeManager.h"
 #include "AudioSubsystem.h"
 #include "DialogueSubsystem.h"
+#include "TutorialManagerSubsystem.h"
 
 AOperationManager::AOperationManager()
 {
@@ -22,6 +23,14 @@ void AOperationManager::BeginPlay()
 		TimeManagerRef->OnTimeChanged.AddDynamic(this, &AOperationManager::HandleTimeChanged);
 		// Clock stays stopped while the shop is closed, it runs only after opening
 		TimeManagerRef->SetClockRunning(false);
+	}
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UTutorialManagerSubsystem* Tutorial = GI->GetSubsystem<UTutorialManagerSubsystem>())
+		{
+			Tutorial->OnTutorialFinished.AddUniqueDynamic(this, &AOperationManager::HandleTutorialFinished);
+		}
 	}
 }
 
@@ -46,13 +55,12 @@ void AOperationManager::OpenShop()
 
 	bIsShopOpen = true;
 
-	// The clock starts running once the shop opens
-	TimeManagerRef->SetClockRunning(true);
-
 	CurrentPhaseIndex = ResolvePhaseIndexForHour(TimeManagerRef->GetCurrentHour());
 	CurrentPhase = PhaseConfigs[CurrentPhaseIndex].Phase;
 
 	OnShopOpened.Broadcast();
+	// Tutorial may have started inside the broadcast, so decide the clock after it
+	UpdateClockState();
 	OnShopPhaseChanged.Broadcast(CurrentPhase);
 
 	UE_LOG(LogTemp, Warning, TEXT("[OperationManager] about to play BGM: %s"), *UEnum::GetValueAsString(PhaseConfigs[CurrentPhaseIndex].PhaseBGM));
@@ -126,6 +134,7 @@ void AOperationManager::HandleTimeChanged(float NewHour)
 
 		OnShopPhaseChanged.Broadcast(CurrentPhase);
 		PlayCurrentPhaseBGM();
+		PlayPhaseChangeSFX();
 		OnPhaseVisualUpdate(CurrentPhase, PhaseConfigs[CurrentPhaseIndex]);
 	}
 }
@@ -168,4 +177,46 @@ void AOperationManager::PlayCurrentPhaseBGM()
 	{
 		Audio->PlayBGM(BGM);
 	}
+}
+
+void AOperationManager::PlayPhaseChangeSFX()
+{
+	UAudioSubsystem* Audio = UAudioSubsystem::Get(this);
+	if (!Audio)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("OperationManager: AudioSubsystem not found"));
+		return;
+	}
+
+	if (PhaseChangeSFX == ELotehSFX::None)
+	{
+		return;
+	}
+
+	Audio->PlaySFX2D(PhaseChangeSFX);
+}
+
+void AOperationManager::UpdateClockState()
+{
+	if (!TimeManagerRef)
+	{
+		return;
+	}
+
+	bool bTutorialActive = false;
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UTutorialManagerSubsystem* Tutorial = GI->GetSubsystem<UTutorialManagerSubsystem>())
+		{
+			bTutorialActive = Tutorial->IsTutorialActive();
+		}
+	}
+
+	TimeManagerRef->SetClockRunning(bIsShopOpen && !bTutorialActive);
+}
+
+void AOperationManager::HandleTutorialFinished()
+{
+	// Tutorial is over, resume the clock if the shop is already open
+	UpdateClockState();
 }
