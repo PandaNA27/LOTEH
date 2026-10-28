@@ -9,6 +9,7 @@
 #include "Camera/PlayerCameraManager.h"
 #include "InteractableInterface.h"
 #include "Kismet/GameplayStatics.h"
+#include "Engine/Engine.h"
 
 UPlayerInteractionComponent::UPlayerInteractionComponent()
 {
@@ -157,4 +158,18 @@ void UPlayerInteractionComponent::PerformLineTrace()
 	}
 
 	//DrawDebugLine(GetWorld(), start, end, hitObject ? FColor::Green : FColor::Red, false, 0.0f, 0, 1.0f);
+	if (hitObject)
+	{
+		DrawDebugSphere(GetWorld(), hit.ImpactPoint, 2.f, 8, FColor::Yellow, false, 0.f);
+		if (GEngine)
+		{
+			GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Cyan,
+				FString::Printf(TEXT("Hit: %s | Comp: %s | Dist: %.1f"),
+					*GetNameSafe(hit.GetActor()), *GetNameSafe(hit.GetComponent()), hit.Distance));
+		}
+	}
+	else if (GEngine)
+	{
+		GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Red, TEXT("No hit"));
+	}
 }
