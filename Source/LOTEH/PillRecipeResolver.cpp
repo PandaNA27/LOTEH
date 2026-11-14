@@ -1,22 +1,54 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+ï»¿// Fill out your copyright notice in the Description page of Project Settings.
 
 #include "PillRecipeResolver.h"
 #include "ItemData.h"
 #include "PillRecipeData.h"
 
-EPillBakeResult UPillRecipeResolver::TranslateFireLevelToBakeResult(EFireLevel DominantLevel)
+namespace
 {
-	switch (DominantLevel)
+	// Mystery pill grade odds and discounts
+	struct FMysteryGradeRule
 	{
-	case EFireLevel::Small: 
-		return EPillBakeResult::Undercooked;
-	case EFireLevel::Mid:   
-		return EPillBakeResult::Perfect;
-	case EFireLevel::High:  
-		return EPillBakeResult::Overcooked;
-	case EFireLevel::Invalid:
-	default:
-		return EPillBakeResult::InvalidZone;
+		EPillGrade Grade;
+		float Weight; // Probability weight (percent)
+		int32 DiscountPercent; // Discount percent, 0 = no discount
+	};
+
+	// To tune odds or discounts, only edit this table
+	const FMysteryGradeRule MysteryGradeRules[] =
+	{
+		{ EPillGrade::Low, 45.0f, 30 }, // discount 30%
+		{ EPillGrade::Mid, 30.0f, 20 }, // discount 20%
+		{ EPillGrade::High, 20.0f, 10 }, // discount10%
+		{ EPillGrade::Legendary, 5.0f, 0 } //no discount
+	};
+
+	// Roll a grade by weight
+	void RollMysteryGrade(EPillGrade& OutGrade, int32& OutDiscountPercent)
+	{
+		// Use the weight sum instead of a fixed 100
+		float TotalWeight = 0.f;
+		for (const FMysteryGradeRule& Rule : MysteryGradeRules)
+		{
+			TotalWeight += Rule.Weight;
+		}
+
+		float Roll = FMath::FRandRange(0.f, TotalWeight);
+		for (const FMysteryGradeRule& Rule : MysteryGradeRules)
+		{
+			if (Roll < Rule.Weight)
+			{
+				OutGrade = Rule.Grade;
+				OutDiscountPercent = Rule.DiscountPercent;
+				return;
+			}
+			Roll -= Rule.Weight;
+		}
+
+		// Float error fallback: use the last entry
+		const FMysteryGradeRule& Last = MysteryGradeRules[UE_ARRAY_COUNT(MysteryGradeRules) - 1];
+		OutGrade = Last.Grade;
+		OutDiscountPercent = Last.DiscountPercent;
 	}
 }
 
@@ -24,132 +56,132 @@ FPillOutcome UPillRecipeResolver::ResolvePillOutcome(
 	const TMap<FName, int32>& UsedIngredients,
 	const TMap<FName, UItemData*>& IngredientDatabase,
 	const TArray<UPillRecipeData*>& KnownRecipes,
-	EPillBakeResult BakeResult,
+	EFireLevel FireLevel,
+	bool bFurnaceFailed,
 	//int32 PlayerCultivationLevel,
-	const TArray<FName>& MysterySideEffectPool,
-	int32 DistinctSideEffectMysteryThreshold,
 	float StaffFeeRate)
 {
 	FPillOutcome Outcome;
+	// Start with a base price from the ingredients
 	Outcome.Price = CalcIngredientPrice(UsedIngredients, IngredientDatabase, StaffFeeRate);
 
-	// --- Rule: bake quality overrides everything else ---
-	// Overcooked/undercooked pills are a furnace-timing problem, not a recipe problem, so they short-circuit before we even look at what ingredients were used.
-	if (BakeResult == EPillBakeResult::Overcooked)
+	// Side effects the used ingredients can cause
+	const TArray<EPillSideEffect> IngredientEffects = CollectIngredientSideEffects(UsedIngredients, IngredientDatabase);
+
+	auto MakeFailed = [&]() -> FPillOutcome
+		{
+			Outcome.OutcomeType = EPillOutcomeType::FailedPill;
+			Outcome.DisplayName = FText::FromString(TEXT("Failed Pill"));
+			Outcome.PillResultItemID = FName(TEXT("R_FailedPill"));
+			Outcome.SideEffect = EPillSideEffect::None;
+			Outcome.Price = 0; // Failed pill worth nothing
+			Outcome.Grade = EPillGrade::Low;
+			Outcome.Description = FText::FromString(TEXT("404 Not Found"));
+			return Outcome;
+		};
+
+	// Make a mystery pill. The effect is randomly picked from Candidates;
+	// an empty list gives None (NPC then uses a generic reaction).
+	// Price is the ingredient price discounted by the rolled grade.
+	auto MakeMystery = [&](const TArray<EPillSideEffect>& Candidates) -> FPillOutcome
+		{
+			Outcome.OutcomeType = EPillOutcomeType::MysteryPill;
+			Outcome.DisplayName = FText::FromString(TEXT("Mystery Pill"));
+			Outcome.PillResultItemID = FName(TEXT("R_MysteryPill"));
+			Outcome.SideEffect = Candidates.Num() > 0 ? Candidates[FMath::RandRange(0, Candidates.Num() - 1)] : EPillSideEffect::None;
+
+			EPillGrade RolledGrade = EPillGrade::Low;
+			int32 DiscountPercent = 0;
+			RollMysteryGrade(RolledGrade, DiscountPercent);
+
+			Outcome.Grade = RolledGrade;
+			Outcome.Price = Outcome.Price * (100 - DiscountPercent) / 100;
+			Outcome.Description = FText::FromString(TEXT("Mystery effect..."));
+			return Outcome;
+		};
+
+	// Furnace failed / no fire / no ingredients -> failed pill
+	if (bFurnaceFailed || FireLevel == EFireLevel::Invalid || UsedIngredients.Num() == 0)
 	{
-		Outcome.OutcomeType = EPillOutcomeType::Explosive;
-		Outcome.DisplayName = FText::FromString(TEXT("Explosive Pill"));
-		Outcome.ResultItemID = FName(TEXT("Item_Explosive"));
-		return Outcome;
+		return MakeFailed();
 	}
-	if (BakeResult == EPillBakeResult::Undercooked)
+
+	if (const UPillRecipeData* Matched = FindMatchingRecipe(UsedIngredients, KnownRecipes, true, FireLevel))
 	{
-		Outcome.OutcomeType = EPillOutcomeType::LaxativePill;
-		Outcome.DisplayName = FText::FromString(TEXT("Undercooked Pill"));
-		Outcome.ResultItemID = FName(TEXT("Item_LaxativePill"));
-		Outcome.SideEffectTag = FName(TEXT("Diarrhea"));
-		return Outcome;
-	}
-	if (BakeResult == EPillBakeResult::InvalidZone)
-	{
-		Outcome.OutcomeType = EPillOutcomeType::FailedPill;
-		Outcome.DisplayName = FText::FromString(TEXT("Failed Pill"));
-		Outcome.ResultItemID = FName(TEXT("Item_FailedPill"));
+		FName FlavourID = NAME_None;
+		TArray<EPillSideEffect> OverAddEffects;
+		AnalyseOverAdded(UsedIngredients, IngredientDatabase, Matched, FlavourID, OverAddEffects);
+
+		// An over-added ingredient has a non-flavour side effect -> no longer the named recipe
+		if (OverAddEffects.Num() > 0)
+		{
+			return MakeMystery(OverAddEffects);
+		}
+
+		Outcome.OutcomeType = EPillOutcomeType::NamedRecipe;
+		Outcome.MatchedRecipeID = Matched->RecipeID;
+		Outcome.Price = Matched->Price;
+		Outcome.PillResultItemID = Matched->RecipeID;
+		Outcome.Grade = Matched->Grade;
+		Outcome.Description = Matched->Description;
+
+		// Over-added Flavour ingredient -> flavoured name. Otherwise plain name, no side effect.
+		const UItemData* const* FlavourPtr = (FlavourID != NAME_None) ? IngredientDatabase.Find(FlavourID) : nullptr;
+		if (FlavourPtr && *FlavourPtr && !(*FlavourPtr)->FlavourName.IsEmpty())
+		{
+			Outcome.SideEffect = EPillSideEffect::Flavour;
+			Outcome.DisplayName = FText::Format(NSLOCTEXT("Pill", "NamedRecipePillName", "{0} Flavour {1}"), (*FlavourPtr)->FlavourName, Matched->BasePillName);
+		}
+		else
+		{
+			Outcome.SideEffect = EPillSideEffect::None;
+			Outcome.DisplayName = Matched->BasePillName;
+		}
 		return Outcome;
 	}
 
-	// --- Rule: single ingredient type used ---
+	// Ingredients OK but wrong fire -> not that recipe, gets another effect
+	//		- To make it a failed pill instead, use: return MakeFailed();
+	if (FindMatchingRecipe(UsedIngredients, KnownRecipes, false, FireLevel))
+	{
+		Outcome.bFireMismatch = true;
+		return MakeMystery(IngredientEffects);
+	}
+
+	// Only one ingredient type
 	if (UsedIngredients.Num() == 1)
 	{
 		const auto& Pair = *UsedIngredients.CreateConstIterator();
-		const FName IngredientID = Pair.Key;
-		const int32 Quantity = Pair.Value;
-
-		const UItemData* const* IngredientPtr = IngredientDatabase.Find(IngredientID);
+		const UItemData* const* IngredientPtr = IngredientDatabase.Find(Pair.Key);
 		const UItemData* Ingredient = IngredientPtr ? *IngredientPtr : nullptr;
 
 		Outcome.OutcomeType = EPillOutcomeType::SingleIngredient;
-		Outcome.ResultItemID = FName(*FString::Printf(TEXT("%s_Pills"), *IngredientID.ToString()));
+		Outcome.PillResultItemID = FName(*FString::Printf(TEXT("%s_Pills"), *Pair.Key.ToString()));
 
 		if (Ingredient)
 		{
-			// e.g. "Ginseng Pills"
 			Outcome.DisplayName = FText::Format(NSLOCTEXT("Pill", "SingleIngredientPillName", "{0} Pills"), Ingredient->DisplayName);
 
-			if (Quantity >= Ingredient->SingleIngredientSideEffectThreshold)
+			// Less than the threshold: no effect. 
+			// Reached it: the ingredient's own side effect
+			if (Pair.Value >= Ingredient->SingleIngredientSideEffectThreshold)
 			{
-				Outcome.SideEffectTag = Ingredient->SideEffectTag;
+				Outcome.SideEffect = Ingredient->SideEffect;
 			}
 		}
 		else
 		{
-			Outcome.DisplayName = FText::FromString(FString::Printf(TEXT("%s Pills"), *IngredientID.ToString()));
+			Outcome.DisplayName = FText::FromString(FString::Printf(TEXT("%s Pills"), *Pair.Key.ToString()));
 		}
-
 		return Outcome;
 	}
 
-	// ========== Multiple distinct ingredients: try to match a known recipe first ==========
-	const UPillRecipeData* MatchedRecipe = FindMatchingRecipe(UsedIngredients, KnownRecipes);
-
-	if (MatchedRecipe)
-	{
-		//if (PlayerCultivationLevel < MatchedRecipe->RequiredCultivationLevel)
-		//{
-		//	// Nice To Have: right ingredients, cultivation too low.
-		//	Outcome.OutcomeType = EPillOutcomeType::FailedPill;
-		//	Outcome.DisplayName = FText::FromString(TEXT("Failed Pill"));
-		//	Outcome.ResultItemID = FName(TEXT("Item_FailedPill"));
-		//	Outcome.MatchedRecipeID = MatchedRecipe->RecipeID;
-		//	return Outcome;
-		//}
-
-		Outcome.OutcomeType = EPillOutcomeType::NamedRecipe;
-		Outcome.MatchedRecipeID = MatchedRecipe->RecipeID;
-		Outcome.Price = MatchedRecipe->Price;
-
-		const FName DominantIngredientID = FindDominantFlavourIngredient(UsedIngredients, MatchedRecipe);
-		const UItemData* const* FlavourPtr = IngredientDatabase.Find(DominantIngredientID);
-
-		if (FlavourPtr && *FlavourPtr)
-		{
-			// "Red Date Flavour Blood Replenishment Pill"
-			Outcome.DisplayName = FText::Format(
-				NSLOCTEXT("Pill", "NamedRecipePillName", "{0} Flavour {1}"),
-				(*FlavourPtr)->FlavourName, MatchedRecipe->BasePillName);
-		}
-		else
-		{
-			Outcome.DisplayName = MatchedRecipe->BasePillName;
-		}
-
-		Outcome.ResultItemID = MatchedRecipe->RecipeID;
-		// No side effect: using more of a required ingredient only changes flavour, per design.
-		return Outcome;
-	}
-
-	// --- No recipe match: check whether the mix has too many conflicting side effects ---
-	const int32 DistinctSideEffects = CountDistinctSideEffects(UsedIngredients, IngredientDatabase);
-
-	if (DistinctSideEffects >= DistinctSideEffectMysteryThreshold && MysterySideEffectPool.Num() > 0)
-	{
-		Outcome.OutcomeType = EPillOutcomeType::MysteryPill;
-		Outcome.DisplayName = FText::FromString(TEXT("Mystery Pill"));
-		Outcome.ResultItemID = FName(TEXT("Item_MysteryPill"));
-		Outcome.SideEffectTag = MysterySideEffectPool[FMath::RandRange(0, MysterySideEffectPool.Num() - 1)];
-		return Outcome;
-	}
-
-	// Fallback: doesn't match a recipe and doesn't have enough clashing side effects to be
-	// a mystery pill either (e.g. two ingredients that share no known recipe but also don't
-	// clash). Treat as a failed pill so nothing silently disappears.
-	Outcome.OutcomeType = EPillOutcomeType::FailedPill;
-	Outcome.DisplayName = FText::FromString(TEXT("Failed Pill"));
-	Outcome.ResultItemID = FName(TEXT("Item_FailedPill"));
-	return Outcome;
+	// Multiple ingredients but no recipe -> always a mystery pill
+	//		- If no ingredient has a real side effect, the effect stays None and the customer gives a generic reaction
+	return MakeMystery(IngredientEffects);
 }
 
-const UPillRecipeData* UPillRecipeResolver::FindMatchingRecipe(const TMap<FName, int32>& UsedIngredients, const TArray<UPillRecipeData*>& KnownRecipes)
+const UPillRecipeData* UPillRecipeResolver::FindMatchingRecipe(const TMap<FName, int32>& UsedIngredients, const TArray<UPillRecipeData*>& KnownRecipes, bool bMatchFireLevel, EFireLevel FireLevel)
 {
 	for (const UPillRecipeData* Recipe : KnownRecipes)
 	{
@@ -158,8 +190,14 @@ const UPillRecipeData* UPillRecipeResolver::FindMatchingRecipe(const TMap<FName,
 			continue;
 		}
 
-		// The distinct ingredient TYPES used must exactly equal the recipe's required set —
-		// extra ingredient TYPES the recipe doesn't call for should not silently match.
+		// Check fire level first if required
+		if (bMatchFireLevel && Recipe->RequiredFireLevel != FireLevel)
+		{
+			continue;
+		}
+
+		// Ingredient types must match exactly
+		//		- The distinct ingredient TYPES used must exactly equal the recipe's required set, extra ingredient TYPES the recipe doesn't call for should not silently match.
 		if (Recipe->Requirements.Num() != UsedIngredients.Num())
 		{
 			continue;
@@ -186,39 +224,56 @@ const UPillRecipeData* UPillRecipeResolver::FindMatchingRecipe(const TMap<FName,
 	return nullptr;
 }
 
-int32 UPillRecipeResolver::CountDistinctSideEffects(const TMap<FName, int32>& UsedIngredients, const TMap<FName, UItemData*>& IngredientDatabase)
+// Collect Mystery-eligible side effects of the used ingredients (no None, no Flavour, no duplicates)
+TArray<EPillSideEffect> UPillRecipeResolver::CollectIngredientSideEffects(const TMap<FName, int32>& UsedIngredients, const TMap<FName, UItemData*>& IngredientDatabase)
 {
-	TSet<FName> DistinctEffects;
-	for (const auto& Pair : UsedIngredients)
+	TArray<EPillSideEffect> Effects;
+	for (const TPair<FName, int32>& Pair : UsedIngredients)
 	{
 		const UItemData* const* IngredientPtr = IngredientDatabase.Find(Pair.Key);
-		if (IngredientPtr && *IngredientPtr && (*IngredientPtr)->SideEffectTag != NAME_None)
+		if (IngredientPtr && *IngredientPtr)
 		{
-			DistinctEffects.Add((*IngredientPtr)->SideEffectTag);
+			const EPillSideEffect Effect = (*IngredientPtr)->SideEffect;
+			if (Effect != EPillSideEffect::None && Effect != EPillSideEffect::Flavour)
+			{
+				Effects.AddUnique(Effect);
+			}
 		}
 	}
-	return DistinctEffects.Num();
+	return Effects;
 }
 
-FName UPillRecipeResolver::FindDominantFlavourIngredient(const TMap<FName, int32>& UsedIngredients,	const UPillRecipeData* Recipe)
+void UPillRecipeResolver::AnalyseOverAdded(const TMap<FName, int32>& UsedIngredients, const TMap<FName, UItemData*>& IngredientDatabase, const UPillRecipeData* Recipe,	FName& OutFlavourIngredientID, TArray<EPillSideEffect>& OutMysteryEffects)
 {
-	// The ingredient added in the greatest excess over its recipe requirement wins the flavour name.
-	// If nothing was over-added (exact match), fall back to the first requirement.
-	FName BestIngredient = Recipe->Requirements.Num() > 0 ? Recipe->Requirements[0].IngredientID : NAME_None;
-	int32 BestExcess = -1;
+	OutFlavourIngredientID = NAME_None;
+	OutMysteryEffects.Reset();
+	int32 BestFlavourExcess = 0;
 
 	for (const FPillRecipeRequirement& Req : Recipe->Requirements)
 	{
+		// Only ingredients used MORE than the recipe asks for matter here
 		const int32* UsedQty = UsedIngredients.Find(Req.IngredientID);
 		const int32 Excess = UsedQty ? (*UsedQty - Req.RequiredQuantity) : 0;
-		if (Excess > BestExcess)
+		if (Excess <= 0) continue;
+
+		const UItemData* const* ItemPtr = IngredientDatabase.Find(Req.IngredientID);
+		if (!ItemPtr || !*ItemPtr) continue;
+
+		const EPillSideEffect Effect = (*ItemPtr)->SideEffect;
+		if (Effect == EPillSideEffect::Flavour)
 		{
-			BestExcess = Excess;
-			BestIngredient = Req.IngredientID;
+			// The most over-added flavour ingredient names the pill
+			if (Excess > BestFlavourExcess)
+			{
+				BestFlavourExcess = Excess;
+				OutFlavourIngredientID = Req.IngredientID;
+			}
+		}
+		else if (Effect != EPillSideEffect::None)
+		{
+			OutMysteryEffects.AddUnique(Effect); // Over-added ingredient with a real side effect
 		}
 	}
-
-	return BestIngredient;
 }
 
 int32 UPillRecipeResolver::CalcIngredientPrice(const TMap<FName, int32>& UsedIngredients, const TMap<FName, UItemData*>& IngredientDatabase, float StaffFeeRate)

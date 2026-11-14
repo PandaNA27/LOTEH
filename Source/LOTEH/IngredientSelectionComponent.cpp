@@ -44,25 +44,7 @@ bool UIngredientSelectionComponent::ToggleIngredient(FName IngredientID)
 
 void UIngredientSelectionComponent::ConfirmSelection()
 {
-	// Proceed: move this visit's picks into the real inventory
-	if (Inventory)
-	{
-		for (const TPair<FName, int32>& Pair : PendingQuantities)
-		{
-			if (Pair.Value > 0)
-			{
-				Inventory->AddItem(Pair.Key, Pair.Value);
-			}
-			else if (Pair.Value < 0)
-			{
-				Inventory->RemoveItem(Pair.Key, -Pair.Value);
-			}
-		}
-	}
-	//ConfirmedIngredients = PendingSelection;
-	PendingSelection.Empty();
-	PendingQuantities.Empty();
-
+	CommitPendingToInventory();
 	ConfirmedIngredients = GetSlotIngredients();
 	OnSelectionConfirmed.Broadcast(ConfirmedIngredients);
 	OnSelectionChanged.Broadcast();
@@ -144,23 +126,23 @@ bool UIngredientSelectionComponent::ConfirmForCrafting()
 	if (!Inventory)
 		return false;
 
-	// Make sure the player still actually owns enough of everything staged
-	for (const auto& Pair : PendingQuantities)
+	// Commit anything not yet committed
+	CommitPendingToInventory();
+
+	// Snapshot: everything in the inventory is this batch
+	const TMap<FName, int32> Batch = Inventory->GetInventoryAsMap();
+	if (Batch.Num() == 0)
 	{
-		if (Inventory->GetItemQuantity(Pair.Key) < Pair.Value)
-			return false;
+		return false;   // No ingredients, cannot start crafting
 	}
 
-	// Consume it - this is the "use it up to craft" step
-	for (const auto& Pair : PendingQuantities)
-	{
-		Inventory->RemoveItem(Pair.Key, Pair.Value);
-	}
+	ConfirmedIngredientsWithQuantity = Batch;
+	ConfirmedIngredients.Reset();
+	Batch.GetKeys(ConfirmedIngredients);
 
-	ConfirmedIngredientsWithQuantity = PendingQuantities;
-	PendingSelection.Empty();
-	PendingQuantities.Empty();
-
+	// Ingredients go into the furnace, inventory is emptied
+	Inventory->ClearInventory();
+	OnSelectionChanged.Broadcast();
 	return true;
 }
 
@@ -169,6 +151,7 @@ int32 UIngredientSelectionComponent::GetPendingQuantity(FName IngredientID) cons
 	const int32* Qty = PendingQuantities.Find(IngredientID);
 	return Qty ? *Qty : 0;
 }
+
 
 bool UIngredientSelectionComponent::IsTypeInUse(FName IngredientID) const
 {
@@ -219,4 +202,34 @@ void UIngredientSelectionComponent::ClearAll()
 	PendingSelection.Empty();
 	PendingQuantities.Empty();
 	OnSelectionChanged.Broadcast();
+}
+
+
+void UIngredientSelectionComponent::ClearConfirmedCraftingIngredients()
+{
+	ConfirmedIngredientsWithQuantity.Empty();
+	ConfirmedIngredients.Empty();
+}
+
+void UIngredientSelectionComponent::CommitPendingToInventory()
+{
+	if (!Inventory)
+	{
+		return;
+	}
+
+	// Pending is a change relative to the inventory, can be + or -
+	for (const TPair<FName, int32>& Pair : PendingQuantities)
+	{
+		if (Pair.Value > 0)
+		{
+			Inventory->AddItem(Pair.Key, Pair.Value);
+		}
+		else if (Pair.Value < 0)
+		{
+			Inventory->RemoveItem(Pair.Key, -Pair.Value);
+		}
+	}
+	PendingSelection.Empty();
+	PendingQuantities.Empty();
 }

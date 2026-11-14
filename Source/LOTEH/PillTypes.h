@@ -15,14 +15,43 @@ enum class EPillBakeResult : uint8
 };
 
 UENUM(BlueprintType)
+enum class EFireLevel : uint8
+{
+	Invalid,
+	Small,
+	Mid,
+	High
+};
+
+UENUM(BlueprintType)
+enum class EPillGrade : uint8
+{
+	Low,
+	Mid,
+	High,
+	Legendary
+};
+
+UENUM(BlueprintType)
 enum class EPillOutcomeType : uint8
 {
 	NamedRecipe, //Matched with a known recipe
 	SingleIngredient,
 	MysteryPill,
-	Explosive,
-	LaxativePill,
 	FailedPill  //If matched a recipe but cultivation level too low will also fall under this outcome (Nice to hvae)
+};
+
+UENUM(BlueprintType)
+enum class EPillSideEffect : uint8
+{
+	None,
+	Dizzy,
+	Nosebleed,
+	HeatRash,
+	Diarrhea,
+	Drowsy,
+	LiverFailure,
+	Flavour // Only changes the flavour, does NOT trigger a mystery pill
 };
 
 USTRUCT(BlueprintType)
@@ -38,14 +67,23 @@ struct FPillOutcome
 
 	//Item ID to actually spawn/give to the player inventory
 	UPROPERTY(BlueprintReadOnly, Category = "Pill")
-	FName ResultItemID = NAME_None;
+	FName PillResultItemID = NAME_None;
 
 	UPROPERTY(BlueprintReadOnly, Category = "Pill")
-	FName SideEffectTag = NAME_None;
+	EPillGrade Grade = EPillGrade::Low;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Pill")
+	FText Description;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Pill")
+	EPillSideEffect SideEffect = EPillSideEffect::None;
 
 	//Which recipe this matched, if any (for UI / journal unlock tracking)
 	UPROPERTY(BlueprintReadOnly, Category = "Pill")
 	FName MatchedRecipeID = NAME_None;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Pill")
+	bool bFireMismatch = false;
 
 	// Amount the customer pays
 	UPROPERTY(BlueprintReadOnly, Category = "Pill")

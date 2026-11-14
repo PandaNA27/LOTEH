@@ -4,27 +4,29 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
+#include "PillTypes.h"
 #include "ItemData.generated.h"
 
 UENUM(BlueprintType)
 enum class EItemEffect : uint8
 {
 	None,
-	MenstrualRegulation,
-	BloodRecovery,
 	BloodClotting,
-	RegenerateFlesh,
+	BloodRecovery,
 	BoostEnergy,
-	RestoreQiFlow,
 	BoostImmunity,
-	RestoreBlackHair,
-	StrengthenTendonsAndBones,
-	NourishesLiverAndKisneys,
-	Detoxify,
-	Poison,
-	ClearInternalHeat,
 	CalmsMind,
-	NourishesHeart
+	ClearInternalHeat,
+	Detoxify,
+	MenstrualRegulation,
+	NourishesHeart,
+	NourishesLiverAndKisneys,
+	NourishesLungs,
+	Poison,
+	RegenerateFlesh,
+	RestoreBlackHair,
+	RestoreQiFlow,
+	StrengthenTendonsAndBones
 };
 
 UENUM(BlueprintType)
@@ -118,7 +120,7 @@ public:
 	FText FlavourName;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
-	FName SideEffectTag;
+	EPillSideEffect SideEffect = EPillSideEffect::None;
 
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly)
 	int32 SingleIngredientSideEffectThreshold = 5;

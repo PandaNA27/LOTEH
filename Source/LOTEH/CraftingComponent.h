@@ -6,15 +6,19 @@
 #include "Components/ActorComponent.h"
 #include "CraftingStage.h"
 #include "CraftingTuningData.h"
+#include "PillTypes.h"
 #include "CraftingComponent.generated.h"
 
 class UCraftingState;
+class UItemData;
+class UPillRecipeData;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCraftStageChanged, ECraftingStage, NewStage);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnCraftFinished);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTablePhaseCompleted);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnIngredientGround, FName, GroundIngredient);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnFurnaceFailed, int32, AttemptsLeft, bool, bOutOfAttempts);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPillResolved, FPillOutcome, Outcome);
 
 UCLASS(ClassGroup = (Custom), meta = (BlueprintSpawnableComponent))
 class LOTEH_API UCraftingComponent : public UActorComponent
@@ -60,6 +64,17 @@ private:
 	bool bReadyForFurnace = false; // true after molding finishes, until the furnace starts
 	bool bFurnaceFailed = false;
 	int32 FurnaceAttemptsUsed = 0;
+
+	UPROPERTY()
+	TMap<FName, UItemData*> IngredientDatabase;
+
+	UPROPERTY()
+	FPillOutcome LastOutcome;
+
+	UPROPERTY()
+	EFireLevel LastFireLevel = EFireLevel::Invalid;
+
+	void ResolveCraftResult(bool bFailed, EFireLevel FireLevel);
 
 public:
 	UFUNCTION(BlueprintCallable)
@@ -165,4 +180,26 @@ public:
 
 	UFUNCTION(BlueprintPure)
 	UCraftingTuningData* GetTuningData() const { return TuningData; }
+
+	// All ingredient ItemData (fill in Details panel)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Crafting|Pill")
+	TArray<UItemData*> IngredientAssets;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Crafting|Pill")
+	TArray<UPillRecipeData*> KnownRecipes;
+
+	// Staff fee rate
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Crafting|Pill")
+	float StaffFeeRate = 0.1f;
+
+	// The latest pill result
+	UFUNCTION(BlueprintPure, Category = "Crafting")
+	FPillOutcome GetLastOutcome() const { return LastOutcome; }
+
+	// Fire level used in the latest craft
+	UFUNCTION(BlueprintPure, Category = "Crafting")
+	EFireLevel GetLastFireLevel() const { return LastFireLevel; }
+
+	UPROPERTY(BlueprintAssignable)
+	FOnPillResolved OnPillResolved;
 };

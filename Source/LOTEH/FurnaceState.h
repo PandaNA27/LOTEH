@@ -5,16 +5,8 @@
 #include "CoreMinimal.h"
 #include "CraftingState.h"
 #include "CraftingTuningData.h"
+#include "PillTypes.h"  
 #include "FurnaceState.generated.h"
-
-UENUM(BlueprintType)
-enum class EFireLevel : uint8
-{
-	Invalid,
-	Small,
-	Mid,
-	High
-};
 
 USTRUCT(BlueprintType)
 struct FFireZoneRange

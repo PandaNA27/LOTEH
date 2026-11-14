@@ -8,6 +8,9 @@
 #include "MoldingState.h"
 #include "FurnaceState.h"
 #include "TutorialManagerSubsystem.h"
+#include "PillRecipeResolver.h"
+#include "ItemData.h"
+#include "PillRecipeData.h"
 
 UCraftingComponent::UCraftingComponent()
 {
@@ -21,6 +24,16 @@ void UCraftingComponent::BeginPlay()
 	Super::BeginPlay();
 	CreateStates();
 	SetComponentTickEnabled(false);
+
+	// Use ItemData's own ItemID as key to avoid typing mistakes
+	IngredientDatabase.Empty();
+	for (UItemData* Data : IngredientAssets)
+	{
+		if (Data && Data->ItemID != NAME_None)
+		{
+			IngredientDatabase.Add(Data->ItemID, Data);
+		}
+	}
 }
 
 void UCraftingComponent::CreateStates()
@@ -47,9 +60,18 @@ void UCraftingComponent::StartCrafting(const TMap<FName, int32>& Ingredients)
 	{
 		return;
 	}
+
+	// Empty ingredients usually means a Blueprint wiring problem
+	if (Ingredients.Num() == 0)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("StartCrafting called with EMPTY ingredients - check ConfirmForCrafting wiring"));
+	}
+
 	bCraftInProgress = true;
 	bReadyForFurnace = false;
 	FurnaceAttemptsUsed = 0;
+	LastOutcome = FPillOutcome(); // Clear the previous result
+	LastFireLevel = EFireLevel::Invalid;
 	CurrentIngredients = Ingredients;
 	BuildGrindQueueFromIngredients();
 	bPowderReady = false;
@@ -138,9 +160,11 @@ void UCraftingComponent::HandleStateFinished()
 	case ECraftingStage::Furnace:
 	{
 		bool bFailed = false;
+		EFireLevel FireLevel = EFireLevel::Invalid;
 		if (UFurnaceState* Furnace = Cast<UFurnaceState>(CurrentState))
 		{
 			bFailed = Furnace->DidFail();
+			FireLevel = Furnace->GetDominantFireLevel();
 		}
 		bFurnaceFailed = bFailed;
 
@@ -162,6 +186,9 @@ void UCraftingComponent::HandleStateFinished()
 			OnFurnaceFailed.Broadcast(0, true);
 		}
 
+		// Reaching here: success, or failed with no attempts left -> get result
+		ResolveCraftResult(bFailed, FireLevel);
+
 		if (UGameInstance* GI = GetWorld()->GetGameInstance())
 		{
 			if (UTutorialManagerSubsystem* Tutorial = GI->GetSubsystem<UTutorialManagerSubsystem>())
@@ -170,6 +197,7 @@ void UCraftingComponent::HandleStateFinished()
 			}
 		}
 
+		//  Change to Completed AFTER resolving so listeners can read the result
 		ChangeStage(ECraftingStage::Completed);
 		break;
 	}
@@ -242,4 +270,26 @@ int32 UCraftingComponent::GetFurnaceAttemptsLeft() const
 		return -1;
 	}
 	return FMath::Max(MaxAttempts - FurnaceAttemptsUsed, 0);
+}
+
+void UCraftingComponent::ResolveCraftResult(bool bFailed, EFireLevel FireLevel)
+{
+	LastFireLevel = FireLevel;
+
+	// Call the Resolver to get the pill
+	LastOutcome = UPillRecipeResolver::ResolvePillOutcome(CurrentIngredients, IngredientDatabase, KnownRecipes, FireLevel, bFailed,	StaffFeeRate);
+
+	// Log for easy testing
+	UE_LOG(LogTemp, Log, TEXT("Pill resolved: %s | %s | Fire=%s | Failed=%d | Mismatch=%d | Side=%s | Grade=%s | Price=%d"),
+		*UEnum::GetValueAsString(LastOutcome.OutcomeType),
+		*LastOutcome.DisplayName.ToString(),
+		*UEnum::GetValueAsString(FireLevel),
+		bFailed ? 1 : 0,
+		LastOutcome.bFireMismatch ? 1 : 0,
+		*UEnum::GetValueAsString(LastOutcome.SideEffect),
+		*UEnum::GetValueAsString(LastOutcome.Grade),
+		LastOutcome.Price);
+
+	// Notify Blueprint / UI
+	OnPillResolved.Broadcast(LastOutcome);
 }

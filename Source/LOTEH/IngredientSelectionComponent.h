@@ -98,6 +98,10 @@ public:
 		return ConfirmedIngredientsWithQuantity;
 	}
 
+	// Clear the record after crafting is done
+	UFUNCTION(BlueprintCallable)
+	void ClearConfirmedCraftingIngredients();
+
 private:
 	bool IsTypeInUse(FName IngredientID) const;
 	UPROPERTY()
@@ -120,4 +124,7 @@ private:
 
 	UPROPERTY()
 	TMap<FName, int32> ConfirmedIngredientsWithQuantity;
+
+	// Apply pending changes to the inventory
+	void CommitPendingToInventory();
 };

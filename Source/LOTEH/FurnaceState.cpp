@@ -29,9 +29,9 @@ void UFurnaceState::GenerateZones()
 	const UCraftingTuningData* T = GetTuning();
 	const float TopMargin = T ? T->FurnaceTopMarginPercent : 10.f;
 	const float BottomMargin = T ? T->FurnaceBottomMarginPercent : 10.f;
-	const FVector2D SmallRange = T ? T->FurnaceSmallZoneWidthRange : FVector2D(8.f, 14.f);
-	const FVector2D MediumRange = T ? T->FurnaceMediumZoneWidthRange : FVector2D(8.f, 14.f);
-	const FVector2D LargeRange = T ? T->FurnaceLargeZoneWidthRange : FVector2D(8.f, 14.f);
+	const FVector2D SmallRange = T ? T->FurnaceSmallZoneWidthRange : FVector2D(8.f, 20.f);
+	const FVector2D MediumRange = T ? T->FurnaceMediumZoneWidthRange : FVector2D(8.f, 20.f);
+	const FVector2D LargeRange = T ? T->FurnaceLargeZoneWidthRange : FVector2D(8.f, 20.f);
 
 	const float UsableStart = BottomMargin;
 	const float UsableEnd = 100.f - TopMargin;

@@ -4,6 +4,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/DataAsset.h"
+#include "PillTypes.h"
 #include "PillRecipeData.generated.h"
 
 USTRUCT(BlueprintType)
@@ -32,9 +33,18 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Recipe")
 	FText BasePillName;
 
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Recipe|Display")
+	EPillGrade Grade = EPillGrade::Low;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Recipe|Display", meta = (MultiLine = true))
+	FText Description;
+
 	// Fixed price when made strictly by the recipe
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Recipe")
 	int32 Price = 0;
+
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Recipe")
+	EFireLevel RequiredFireLevel = EFireLevel::Mid;
 
 	//The exact set of ingredient TYPES this recipe needs (quantities are minimums).
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category = "Recipe")
