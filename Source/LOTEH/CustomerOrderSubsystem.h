@@ -95,6 +95,23 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Customer Order")
 	int32 GetFailureCount() const { return FailureCount; }
 
+	UFUNCTION(BlueprintPure, Category = "Customer Order")
+	int32 GetMaxFailures() const { return MaxFailures; }
+
+	UFUNCTION(BlueprintPure, Category = "Customer Order")
+	bool HasReachedFailureLimit() const { return bFailureLimitReached; }
+
+	// Today's income from delivered orders, for the end-of-day screen
+	UFUNCTION(BlueprintPure, Category = "Customer Order")
+	int32 GetDayIncome() const { return DayIncome; }
+
+	// Other income (e.g. merchant) can add to the day total
+	UFUNCTION(BlueprintCallable, Category = "Customer Order")
+	void AddDayIncome(int32 Amount) { DayIncome += Amount; }
+
+	UFUNCTION(BlueprintCallable, Category = "Customer Order")
+	void ResetDayIncome() { DayIncome = 0; }
+
 	// ---------- Events ----------
 	UPROPERTY(BlueprintAssignable, Category = "Customer Order|Events")
 	FOnOrderAdded OnOrderAdded;
@@ -160,4 +177,6 @@ private:
 	int32 MaxFailures = 5;
 	bool bFailureLimitReached = false;
 	bool bTutorialCompleted = false;
+
+	int32 DayIncome = 0;
 };

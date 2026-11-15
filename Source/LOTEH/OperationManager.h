@@ -106,6 +106,13 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Shop Operation|Events")
 	FOnCloseShopBlocked OnCloseShopBlocked;
 
+	// The last day: clearing the game after this day ends
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop Operation", meta = (ClampMin = "1"))
+	int32 FinalDay = 3;
+
+	UFUNCTION(BlueprintPure, Category = "Shop Operation")
+	bool IsFinalDay() const;
+
 	UFUNCTION(BlueprintCallable, Category = "Shop Operation")
 	void OpenShop();
 

@@ -167,6 +167,10 @@ private:
 	UFUNCTION()
 	void HandleNewDayStarted(int32 NewDay);
 
+	// Failure limit reached: stop everything, the bad ending is Blueprint
+	UFUNCTION()
+	void HandleFailureLimitReached();
+
 	UFUNCTION()
 	void HandleDialogueResolved(FName DefId, bool bAccepted, int32 OrderId);
 
@@ -205,13 +209,14 @@ private:
 	bool bHasVisit = false;
 	EVisitState VisitState = EVisitState::None;
 
-	float NextVisitAbsHour = 0.0f;  // Earliest time the next visit may start
+	float NextVisitAbsHour = 0.0f; // Earliest time the next visit may start
 	float NextFillerAbsHour = 0.0f;
 	int32 FillerCountToday = 0;
 
 	bool bTutorialStage = false;
 	bool bTutorialWrapUp = false;
 	bool bRefusing = false;
+	bool bGameOver = false;
 
 	int32 DialogueRetryCount = 0;
 	static constexpr int32 MaxDialogueRetries = 30;

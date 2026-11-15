@@ -368,6 +368,11 @@ void UCustomerOrderSubsystem::EndOrder(int32 OrderId, EOrderEndReason Reason, in
 	const FCustomerOrder Ended = ActiveOrders[Index];
 	ActiveOrders.RemoveAt(Index);
 
+	if (Reason == EOrderEndReason::Delivered)
+	{
+		DayIncome += Payment;
+	}
+
 	UE_LOG(LogTemp, Log, TEXT("[Order] Ended #%d reason=%s payment=%d"), OrderId, *UEnum::GetValueAsString(Reason), Payment);
 	OnOrderEnded.Broadcast(Ended, Reason, Payment);
 
