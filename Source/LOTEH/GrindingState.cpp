@@ -5,12 +5,21 @@
 #include "CraftingComponent.h"
 #include "TutorialManagerSubsystem.h"
 
+void UGrindingState::ResetStrokeTracking()
+{
+	HandlePos = 0.0f;
+	ExtremePos = 0.0f;
+	LastTurnPos = 0.0f;
+	LastDirection = 0.0f;
+}
+
 void UGrindingState::EnterState()
 {
 	Super::EnterState();
 
 	StrokeCount = 0;
-	LastDirection = 0.0f;
+	ResetStrokeTracking();
+	//LastDirection = 0.0f;
 	//GrindingProgress = 0.0f;
 
 	UE_LOG(LogTemp,	Warning, TEXT("Grinding Started"));
@@ -21,20 +30,71 @@ void UGrindingState::UpdateInteraction(const FVector2D& DragDelta)
 	if (bFinished || !CraftingOwner)
 		return;
 
-	if (FMath::Abs(DragDelta.Y) < 0.5f)
+	/*if (FMath::Abs(DragDelta.Y) < 0.5f)
+		return;*/
+	if (FMath::IsNearlyZero(DragDelta.Y))
 		return;
 
 	if (CraftingOwner->GetCurrentGrindIngredient() == NAME_None)
 		return;
 
-	const float CurrentDirection = FMath::Sign(DragDelta.Y);
+	/*const float CurrentDirection = FMath::Sign(DragDelta.Y);
 
 	if (LastDirection != 0.0f && CurrentDirection != LastDirection)
 	{
 		StrokeCount++;
 		UE_LOG(LogTemp, Warning, TEXT("STROKE COUNT: %d"), StrokeCount);
 	}
-	LastDirection = CurrentDirection;
+	LastDirection = CurrentDirection;*/
+	const UCraftingTuningData* Tuning = CraftingOwner->GetTuningData();
+	const float MinStrokeDistance = Tuning ? Tuning->GrindingMinStrokeDistance : 120.f;
+	const float TurnTolerance = Tuning ? Tuning->GrindingTurnTolerance : 20.f;
+
+	HandlePos += DragDelta.Y;
+
+	if (LastDirection == 0.0f)
+	{
+		// First movement: start tracking from here
+		LastDirection = FMath::Sign(DragDelta.Y);
+		ExtremePos = HandlePos;
+		LastTurnPos = HandlePos - DragDelta.Y;
+	}
+	else if (LastDirection > 0.0f)
+	{
+		if (HandlePos > ExtremePos)
+		{
+			ExtremePos = HandlePos;
+		}
+		else if (ExtremePos - HandlePos > TurnTolerance)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Grind leg=%.1f need=%.1f"), ExtremePos - LastTurnPos, MinStrokeDistance); // TEMP, remove later
+			if (ExtremePos - LastTurnPos >= MinStrokeDistance)
+			{
+				StrokeCount++;
+			}
+			LastTurnPos = ExtremePos;
+			ExtremePos = HandlePos;
+			LastDirection = -1.0f;
+		}
+	}
+	else
+	{
+		if (HandlePos < ExtremePos)
+		{
+			ExtremePos = HandlePos;
+		}
+		else if (HandlePos - ExtremePos > TurnTolerance)
+		{
+			UE_LOG(LogTemp, Warning, TEXT("Grind leg=%.1f need=%.1f"), LastTurnPos - ExtremePos, MinStrokeDistance); // TEMP, remove later
+			if (LastTurnPos - ExtremePos >= MinStrokeDistance)
+			{
+				StrokeCount++;
+			}
+			LastTurnPos = ExtremePos;
+			ExtremePos = HandlePos;
+			LastDirection = 1.0f;
+		}
+	}
 
 	const int32 RequiredStrokesPerUnit = (CraftingOwner->GetTuningData())? CraftingOwner->GetTuningData()->GrindingRequiredStrokesPerUnit: 3;
 	const int32 Quantity = FMath::Max(1, CraftingOwner->GetCurrentGrindQuantity());
@@ -45,7 +105,8 @@ void UGrindingState::UpdateInteraction(const FVector2D& DragDelta)
 		const FName JustGround = CraftingOwner->GetCurrentGrindIngredient();
 
 		StrokeCount = 0;
-		LastDirection = 0.0f;
+		ResetStrokeTracking();
+		//LastDirection = 0.0f;
 
 		const bool bMoreLeft = CraftingOwner->AdvanceGrindQueue();
 

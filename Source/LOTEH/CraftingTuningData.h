@@ -18,6 +18,14 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Grinding")
 	int32 GrindingRequiredStrokesPerUnit = 3;
+	// Minimum distance the mouse must travel one way before turning around counts as a stroke.
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Grinding")
+	float GrindingMinStrokeDistance = 120.f;
+
+	// How far the mouse may drift backwards before it counts as turning around (ignores hand jitter).
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Grinding")
+	float GrindingTurnTolerance = 20.f;
+
 	// --- Mixing ---
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mixing")
 	int32 MixingRequiredDirectionMatches = 3;
