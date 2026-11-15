@@ -6,6 +6,8 @@
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnTimeChanged, float, NewHour);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnNewDayStarted, int32, NewDayNumber);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnHourCapReached, float, CappedHour); // Time reached the hour cap (e.g. 18:00) and stopped
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnFastForwardFinished); // Fast-forward finished
 
 UCLASS(Blueprintable)
 class LOTEH_API ATimeManager : public AActor
@@ -51,6 +53,12 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Time Of a Day|Events")
 	FOnNewDayStarted OnNewDayStarted;
 
+	UPROPERTY(BlueprintAssignable, Category = "Time Of a Day|Events")
+	FOnHourCapReached OnHourCapReached;
+
+	UPROPERTY(BlueprintAssignable, Category = "Time Of a Day|Events")
+	FOnFastForwardFinished OnFastForwardFinished;
+
 	UFUNCTION(BlueprintCallable, Category = "Time Of a Day")
 	void SetTimeOfDay(float NewHour);
 
@@ -73,7 +81,40 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Time Of a Day")
 	int32 GetCurrentDay() const { return CurrentDay; }
 
+	// Set the day number directly (tutorial uses day 0)
+	UFUNCTION(BlueprintCallable, Category = "Time Of a Day")
+	void SetCurrentDay(int32 NewDay) { CurrentDay = NewDay; }
+
+	// Speed multiplier, 1 = normal, <1 slows time (tutorial)
+	UFUNCTION(BlueprintCallable, Category = "Time Of a Day")
+	void SetClockSpeedMultiplier(float NewMultiplier) { ClockSpeedMultiplier = FMath::Max(0.0f, NewMultiplier); }
+	
+	// Hour cap: time stops here and OnHourCapReached fires.
+	// Set to DayEndHour while the shop is open
+	UFUNCTION(BlueprintCallable, Category = "Time Of a Day")
+	void SetHourCap(float NewCapHour) { HourCap = NewCapHour; }
+
+	UFUNCTION(BlueprintCallable, Category = "Time Of a Day")
+	void ClearHourCap() { HourCap = -1.0f; }
+
+	// Smoothly fast-forward to TargetHour (same day) within RealSeconds, then fire OnFastForwardFinished
+	UFUNCTION(BlueprintCallable, Category = "Time Of a Day")
+	void FastForwardToHour(float TargetHour, float RealSeconds);
+
+	UFUNCTION(BlueprintPure, Category = "Time Of a Day")
+	bool IsFastForwarding() const { return bFastForwarding; }
+
 private:
 	void UpdateSunRotation();
+	void AdvanceTime(float DeltaHours);
+	void TickFastForward(float DeltaTime);
+	void FinishFastForward();
+
 	bool bClockRunning = true;
+	float ClockSpeedMultiplier = 1.0f;
+	float HourCap = -1.0f; // negative = no cap
+
+	bool bFastForwarding = false;
+	float FFTargetHour = 0.0f;
+	float FFHoursPerSecond = 0.0f;
 };

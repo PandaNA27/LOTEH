@@ -12,6 +12,10 @@
 
 namespace
 {
+	// Effect names used in the dialogue CSV
+	const FName AcceptEffect(TEXT("AcceptOrder"));
+	const FName DeclineEffect(TEXT("DeclineOrder"));
+
 	float GetSessionStartHour(const AOperationManager* OM, EShopPhase Session)
 	{
 		for (const FShopPhaseConfig& Config : OM->PhaseConfigs)
@@ -24,7 +28,7 @@ namespace
 		return 0.0f;
 	}
 
-	// session end hour = next session start, the last one = DayEndHour
+	// Session end = next session start, the last = DayEndHour
 	float GetSessionEndHour(const AOperationManager* OM, EShopPhase Session)
 	{
 		for (int32 i = 0; i < OM->PhaseConfigs.Num(); ++i)
@@ -57,6 +61,19 @@ void UCustomerOrderSubsystem::InitOrderSystem(UDataTable* InOrderDefTable, int32
 	OrderDefTable = InOrderDefTable;
 	MaxFailures = FMath::Max(1, InMaxFailures);
 	MaxDeferredPerDay = FMath::Max(0, InMaxDeferredPerDay);
+}
+
+void UCustomerOrderSubsystem::ResetOrderState()
+{
+	ActiveOrders.Reset();
+	DeferredCountByDay.Reset();
+	UsedFixedDefs.Reset();
+	PendingDefId = NAME_None;
+	PendingDecision = EDecision::Unknown;
+	HeldOrderId = -1;
+	NextOrderId = 1;
+	FailureCount = 0;
+	bFailureLimitReached = false;
 }
 
 const FCustomerOrderDef* UCustomerOrderSubsystem::FindDef(FName DefId) const
@@ -113,15 +130,37 @@ bool UCustomerOrderSubsystem::StartCustomerOrderDialogue(FName DefId, TSubclassO
 
 	// Bind first so the end event is never missed
 	PendingDefId = DefId;
+	PendingDecision = EDecision::Unknown;
 	Dialogue->OnDialogueEnded.AddUniqueDynamic(this, &UCustomerOrderSubsystem::HandleDialogueEnded);
+	Dialogue->OnDialogueEffect.AddUniqueDynamic(this, &UCustomerOrderSubsystem::HandleDialogueEffect);
 
 	if (!Dialogue->StartDialogue(Def->DialogueTable, Def->StartLineId, DialogueWidgetClass, true))
 	{
 		Dialogue->OnDialogueEnded.RemoveDynamic(this, &UCustomerOrderSubsystem::HandleDialogueEnded);
+		Dialogue->OnDialogueEffect.RemoveDynamic(this, &UCustomerOrderSubsystem::HandleDialogueEffect);
 		PendingDefId = NAME_None;
 		return false;
 	}
 	return true;
+}
+
+void UCustomerOrderSubsystem::HandleDialogueEffect(FName EffectId)
+{
+	// Only while an order dialogue is playing
+	// The latest one wins (so "think again" works)
+	if (PendingDefId.IsNone())
+	{
+		return;
+	}
+
+	if (EffectId == AcceptEffect)
+	{
+		PendingDecision = EDecision::Accepted;
+	}
+	else if (EffectId == DeclineEffect)
+	{
+		PendingDecision = EDecision::Declined;
+	}
 }
 
 void UCustomerOrderSubsystem::HandleDialogueEnded()
@@ -130,16 +169,21 @@ void UCustomerOrderSubsystem::HandleDialogueEnded()
 	if (UDialogueSubsystem* Dialogue = GI ? GI->GetSubsystem<UDialogueSubsystem>() : nullptr)
 	{
 		Dialogue->OnDialogueEnded.RemoveDynamic(this, &UCustomerOrderSubsystem::HandleDialogueEnded);
+		Dialogue->OnDialogueEffect.RemoveDynamic(this, &UCustomerOrderSubsystem::HandleDialogueEffect);
 	}
 
 	const FName DefId = PendingDefId;
+	const EDecision Decision = PendingDecision;
 	PendingDefId = NAME_None;
+	PendingDecision = EDecision::Unknown;
 
 	const FCustomerOrderDef* Def = FindDef(DefId);
-	if (Def && Def->bAutoAcceptOrder)
-	{
-		AcceptOrder(DefId);
-	}
+
+	// Explicit accept > explicit decline > fall back to bAutoAcceptOrder
+	const bool bAccept = Def && (Decision == EDecision::Accepted || (Decision == EDecision::Unknown && Def->bAutoAcceptOrder));
+
+	const int32 OrderId = bAccept ? AcceptOrder(DefId) : -1;
+	OnCustomerDialogueResolved.Broadcast(DefId, OrderId >= 0, OrderId);
 }
 
 int32 UCustomerOrderSubsystem::AcceptOrder(FName DefId)
@@ -158,6 +202,7 @@ int32 UCustomerOrderSubsystem::AcceptOrder(FName DefId)
 	Order.OrderId = NextOrderId++;
 	Order.DefId = DefId;
 	Order.Type = Def->Type;
+	Order.Source = Def->Source;
 	Order.RequiredRecipe = Def->RequiredRecipe;
 	Order.RequiredRecipeID = Def->RequiredRecipe ? Def->RequiredRecipe->RecipeID : NAME_None;
 	Order.CustomerImage = Def->CustomerImage;
@@ -175,7 +220,7 @@ int32 UCustomerOrderSubsystem::AcceptOrder(FName DefId)
 		Order.DueDay = Today + 1;
 		Order.DueSession = EShopPhase::Morning;
 
-		// Fixed ones (main storyline) are counted here, random ones were counted when picked
+		// Fixed ones are counted here, random ones were counted when picked
 		if (Def->Source == EOrderSource::Fixed)
 		{
 			++DeferredCountByDay.FindOrAdd(Today);
@@ -205,7 +250,7 @@ FName UCustomerOrderSubsystem::PickRandomOrderDef()
 		return NAME_None;
 	}
 
-	// Whether today's Deferred cap been reached?
+	// Whether today's Deferred cap has been reached
 	ATimeManager* TM = GetTimeManager();
 	const int32 Today = TM ? TM->GetCurrentDay() : 0;
 	const int32* DeferredToday = DeferredCountByDay.Find(Today);
@@ -233,7 +278,7 @@ FName UCustomerOrderSubsystem::PickRandomOrderDef()
 
 	const FName Picked = Pool[FMath::RandRange(0, Pool.Num() - 1)];
 
-	// Reserve a slot as soon as a Deferred is picked, so queued customers can't overshoot the cap
+	// Reserve a slot as soon as a Deferred is picked
 	const FCustomerOrderDef* PickedDef = FindDef(Picked);
 	if (PickedDef && PickedDef->Type == EOrderType::Deferred)
 	{
@@ -291,10 +336,8 @@ bool UCustomerOrderSubsystem::DeliverPill(int32 OrderId, const FPillOutcome& Pil
 		return false;
 	}
 
-	// Correct only if a named recipe with the same recipe ID
-	const bool bCorrect = Pill.OutcomeType == EPillOutcomeType::NamedRecipe
-		&& !Found->RequiredRecipeID.IsNone()
-		&& Pill.MatchedRecipeID == Found->RequiredRecipeID;
+	// Correct only if a named recipe with the same recipe ID (only flavour changed included)
+	const bool bCorrect = Pill.OutcomeType == EPillOutcomeType::NamedRecipe && !Found->RequiredRecipeID.IsNone() && Pill.MatchedRecipeID == Found->RequiredRecipeID;
 
 	OutReason = bCorrect ? EOrderEndReason::Delivered : EOrderEndReason::WrongPill;
 	OutPayment = FMath::Max(0, Pill.Price); // Customer pays for the pill actually given
@@ -303,12 +346,22 @@ bool UCustomerOrderSubsystem::DeliverPill(int32 OrderId, const FPillOutcome& Pil
 	return true;
 }
 
+void UCustomerOrderSubsystem::AbandonOrder(int32 OrderId)
+{
+	EndOrder(OrderId, EOrderEndReason::Abandoned, 0);
+}
+
 void UCustomerOrderSubsystem::EndOrder(int32 OrderId, EOrderEndReason Reason, int32 Payment)
 {
 	const int32 Index = ActiveOrders.IndexOfByPredicate([OrderId](const FCustomerOrder& O) { return O.OrderId == OrderId; });
 	if (Index == INDEX_NONE)
 	{
 		return;
+	}
+
+	if (HeldOrderId == OrderId)
+	{
+		HeldOrderId = -1;
 	}
 
 	// Copy then remove, so listeners see the updated list
@@ -340,21 +393,30 @@ void UCustomerOrderSubsystem::HandleTimeChanged(float NewHour)
 	}
 
 	ATimeManager* TM = CachedTM.Get();
+	AOperationManager* OM = GetOperationManager();
 	if (!TM)
 	{
 		return;
 	}
 
 	const float Now = TM->GetCurrentDay() * 24.0f + NewHour;
+	const bool bHasPhases = OM && OM->PhaseConfigs.Num() > 0;
 
-	// Collect first, don't modify the array while iterating
 	TArray<int32> ExpiredIds;
 	for (const FCustomerOrder& Order : ActiveOrders)
 	{
-		if (Now >= Order.ExpireAbsHour)
+		if (Now < Order.ExpireAbsHour)
 		{
-			ExpiredIds.Add(Order.OrderId);
+			continue;
 		}
+
+		// Customer waiting at the door: the last session does not expire, wait for delivery or refusal
+		if (Order.OrderId == HeldOrderId && bHasPhases && Order.DueSession == OM->PhaseConfigs.Last().Phase)
+		{
+			continue;
+		}
+
+		ExpiredIds.Add(Order.OrderId);
 	}
 
 	for (const int32 Id : ExpiredIds)

@@ -17,10 +17,13 @@ void AOperationManager::BeginPlay()
 {
 	Super::BeginPlay();
 	bIsShopOpen = false;
+	bAfterHours = false;
+	PendingCustomerCount = 0;
 
 	if (TimeManagerRef)
 	{
 		TimeManagerRef->OnTimeChanged.AddDynamic(this, &AOperationManager::HandleTimeChanged);
+		TimeManagerRef->OnHourCapReached.AddDynamic(this, &AOperationManager::HandleHourCapReached);
 		// Clock stays stopped while the shop is closed, it runs only after opening
 		TimeManagerRef->SetClockRunning(false);
 	}
@@ -54,6 +57,12 @@ void AOperationManager::OpenShop()
 	}
 
 	bIsShopOpen = true;
+	bAfterHours = false;
+	bClosingWarningFired = false;
+	PendingCustomerCount = 0;
+
+	// Time stops when it reaches closing time
+	TimeManagerRef->SetHourCap(DayEndHour);
 
 	CurrentPhaseIndex = ResolvePhaseIndexForHour(TimeManagerRef->GetCurrentHour());
 	CurrentPhase = PhaseConfigs[CurrentPhaseIndex].Phase;
@@ -69,7 +78,47 @@ void AOperationManager::OpenShop()
 	OnPhaseVisualUpdate(CurrentPhase, PhaseConfigs[CurrentPhaseIndex]);
 }
 
+bool AOperationManager::CanCloseShop(EShopCloseBlockReason& OutReason) const
+{
+	OutReason = EShopCloseBlockReason::None;
+
+	if (!bIsShopOpen)
+	{
+		OutReason = EShopCloseBlockReason::ShopNotOpen;
+		return false;
+	}
+	if (!bAfterHours)
+	{
+		OutReason = EShopCloseBlockReason::NotClosingTime;
+		return false;
+	}
+	if (PendingCustomerCount > 0)
+	{
+		OutReason = EShopCloseBlockReason::CustomerPending;
+		return false;
+	}
+	return true;
+}
+
+bool AOperationManager::RequestCloseShop()
+{
+	EShopCloseBlockReason Reason;
+	if (!CanCloseShop(Reason))
+	{
+		OnCloseShopBlocked.Broadcast(Reason);
+		return false;
+	}
+
+	ForceCloseShop(true);
+	return true;
+}
+
 void AOperationManager::CloseShop()
+{
+	ForceCloseShop(true);
+}
+
+void AOperationManager::ForceCloseShop(bool bBroadcastDayEnded)
 {
 	if (!bIsShopOpen)
 	{
@@ -77,11 +126,14 @@ void AOperationManager::CloseShop()
 	}
 
 	bIsShopOpen = false;
+	bAfterHours = false;
+	PendingCustomerCount = 0;
 
 	// The clock stops after closing, until the next opening
 	if (TimeManagerRef)
 	{
 		TimeManagerRef->SetClockRunning(false);
+		TimeManagerRef->ClearHourCap();
 	}
 
 	if (UAudioSubsystem* Audio = UAudioSubsystem::Get(this))
@@ -90,7 +142,10 @@ void AOperationManager::CloseShop()
 	}
 
 	OnShopClosed.Broadcast();
-	OnBusinessDayEnded.Broadcast();
+	if (bBroadcastDayEnded)
+	{
+		OnBusinessDayEnded.Broadcast();
+	}
 }
 
 void AOperationManager::ChooseCultivation(bool bCultivate)
@@ -118,10 +173,11 @@ void AOperationManager::HandleTimeChanged(float NewHour)
 		return; 
 	}
 
-	if (NewHour >= DayEndHour || NewHour < PhaseConfigs[0].StartHour)
+	// Closing-soon hint (only once)
+	if (!bClosingWarningFired && !bAfterHours && NewHour >= DayEndHour - ClosingWarningHours && NewHour < DayEndHour)
 	{
-		CloseShop();
-		return;
+		bClosingWarningFired = true;
+		OnShopClosingSoon.Broadcast(ClosingWarningHours * 60.0f);
 	}
 
 	const int32 NewPhaseIndex = ResolvePhaseIndexForHour(NewHour);
@@ -137,6 +193,19 @@ void AOperationManager::HandleTimeChanged(float NewHour)
 		PlayPhaseChangeSFX();
 		OnPhaseVisualUpdate(CurrentPhase, PhaseConfigs[CurrentPhaseIndex]);
 	}
+}
+
+void AOperationManager::HandleHourCapReached(float CappedHour)
+{
+	// Closing time: don't auto close, just stop new customers and wait for the curtain
+	if (!bIsShopOpen || bAfterHours)
+	{
+		return;
+	}
+
+	bAfterHours = true;
+	UE_LOG(LogTemp, Log, TEXT("[OperationManager] Closing time reached at %.1f, waiting for the curtain"), CappedHour);
+	OnShopClosingTime.Broadcast();
 }
 
 int32 AOperationManager::ResolvePhaseIndexForHour(float Hour) const
@@ -212,7 +281,8 @@ void AOperationManager::UpdateClockState()
 		}
 	}
 
-	TimeManagerRef->SetClockRunning(bIsShopOpen && !bTutorialActive);
+	// Keep the clock stopped after closing time
+	TimeManagerRef->SetClockRunning(bIsShopOpen && !bAfterHours && !bTutorialActive);
 }
 
 void AOperationManager::HandleTutorialFinished()

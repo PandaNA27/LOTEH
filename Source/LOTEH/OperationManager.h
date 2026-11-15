@@ -1,5 +1,3 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
@@ -13,6 +11,17 @@ enum class EShopPhase : uint8
 	Morning UMETA(DisplayName = "Morning"),
 	Noon UMETA(DisplayName = "Noon"),
 	Afternoon UMETA(DisplayName = "Afternoon")
+};
+
+// Why closing was refused, for the UI hint
+UENUM(BlueprintType)
+enum class EShopCloseBlockReason : uint8
+{
+	None            UMETA(DisplayName = "None"),
+	ShopNotOpen     UMETA(DisplayName = "ShopNotOpen"),
+	NotClosingTime  UMETA(DisplayName = "NotClosingTime"),   // Not closing time yet
+	CustomerPending UMETA(DisplayName = "CustomerPending")   // A customer is at the door or queued
+
 };
 
 USTRUCT(BlueprintType)
@@ -39,29 +48,36 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnShopClosed);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnShopPhaseChanged, EShopPhase, NewPhase);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnBusinessDayEnded);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCultivationChosen, bool, bCultivate);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnShopClosingSoon, float, MinutesLeft); // Closing soon hint, param = game minutes left
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnShopClosingTime); // Closing time reached, wait for the player to use the curtain
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCloseShopBlocked, EShopCloseBlockReason, Reason); // Player tried to close but was refused
 
 
 UCLASS(Blueprintable)
 class LOTEH_API AOperationManager : public AActor
 {
 	GENERATED_BODY()
-	
+
 public:
 	AOperationManager();
 
 protected:
 	virtual void BeginPlay() override;
 
-public:	
+public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop Operation")
 	TArray<FShopPhaseConfig> PhaseConfigs;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop Operation")
 	TObjectPtr<class ATimeManager> TimeManagerRef;
 
-	// Force shop to close
+	// Closing time: time stops here and no new customers come
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop Operation", meta = (ClampMin = "0.0", ClampMax = "24.0"))
 	float DayEndHour = 18.0f;
+
+	// Game hours before closing to show the hint (0.5 = 30 mins)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop Operation", meta = (ClampMin = "0.0"))
+	float ClosingWarningHours = 0.5f;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop Operation")
 	ELotehSFX PhaseChangeSFX = ELotehSFX::None;
@@ -81,8 +97,25 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Shop Operation|Events")
 	FOnCultivationChosen OnCultivationChosen;
 
+	UPROPERTY(BlueprintAssignable, Category = "Shop Operation|Events")
+	FOnShopClosingSoon OnShopClosingSoon;
+
+	UPROPERTY(BlueprintAssignable, Category = "Shop Operation|Events")
+	FOnShopClosingTime OnShopClosingTime;
+
+	UPROPERTY(BlueprintAssignable, Category = "Shop Operation|Events")
+	FOnCloseShopBlocked OnCloseShopBlocked;
+
 	UFUNCTION(BlueprintCallable, Category = "Shop Operation")
 	void OpenShop();
+
+	// Player uses the curtain to close: only works after closing time with no customer pending
+	UFUNCTION(BlueprintCallable, Category = "Shop Operation")
+	bool RequestCloseShop();
+
+	// Force close (tutorial wrap-up etc.), curtain animation listens to OnShopClosed
+	UFUNCTION(BlueprintCallable, Category = "Shop Operation")
+	void ForceCloseShop(bool bBroadcastDayEnded = true);
 
 	UFUNCTION(BlueprintCallable, Category = "Shop Operation")
 	void CloseShop();
@@ -94,8 +127,16 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Shop Operation")
 	bool CanOpenShop() const;
 
+	// Whether the shop can close, with the reason if not
+	UFUNCTION(BlueprintPure, Category = "Shop Operation")
+	bool CanCloseShop(EShopCloseBlockReason& OutReason) const;
+
 	UFUNCTION(BlueprintPure, Category = "Shop Operation")
 	bool IsShopOpen() const { return bIsShopOpen; }
+
+	// Past closing time (clock frozen at DayEndHour)
+	UFUNCTION(BlueprintPure, Category = "Shop Operation")
+	bool IsAfterHours() const { return bAfterHours; }
 
 	UFUNCTION(BlueprintPure, Category = "Shop Operation")
 	EShopPhase GetCurrentPhase() const { return CurrentPhase; }
@@ -107,6 +148,17 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Shop Operation")
 	FShopPhaseConfig GetCurrentPhaseConfig() const;
 
+	// Customer director registers customers at the door / queued
+	// Closing is blocked while > 0
+	UFUNCTION(BlueprintCallable, Category = "Shop Operation")
+	void RegisterPendingCustomer() { ++PendingCustomerCount; }
+
+	UFUNCTION(BlueprintCallable, Category = "Shop Operation")
+	void UnregisterPendingCustomer() { PendingCustomerCount = FMath::Max(0, PendingCustomerCount - 1); }
+
+	UFUNCTION(BlueprintPure, Category = "Shop Operation")
+	int32 GetPendingCustomerCount() const { return PendingCustomerCount; }
+
 protected:
 	// Change bgm etc. (exclude switching direct light angle -> under time manager)
 	UFUNCTION(BlueprintImplementableEvent, Category = "Shop Operation")
@@ -116,13 +168,21 @@ private:
 	UFUNCTION()
 	void HandleTimeChanged(float NewHour);
 
+	UFUNCTION()
+	void HandleHourCapReached(float CappedHour);
+
 	int32 ResolvePhaseIndexForHour(float Hour) const;
 
 	UPROPERTY()
 	bool bIsShopOpen = false;
 
-	// Last received hour, used to detect crossing the opening hour
-	float LastHour = 0.0f;
+	// Past closing time
+	bool bAfterHours = false;
+
+	// Closing hint already sent this business day
+	bool bClosingWarningFired = false;
+
+	int32 PendingCustomerCount = 0;
 
 	UPROPERTY()
 	EShopPhase CurrentPhase = EShopPhase::Morning;
