@@ -45,13 +45,10 @@ UENUM(BlueprintType)
 enum class EPillSideEffect : uint8
 {
 	None,
-	Dizzy,
 	Nosebleed,
-	HeatRash,
-	Diarrhea,
-	Drowsy,
 	LiverFailure,
-	Flavour // Only changes the flavour, does NOT trigger a mystery pill
+	Flavour, // Only changes the flavour, does NOT trigger a mystery pill
+	Indigestion,
 };
 
 USTRUCT(BlueprintType)

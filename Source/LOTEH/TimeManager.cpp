@@ -18,14 +18,37 @@ void ATimeManager::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
 
+	// Fast-forward has priority and runs even if the normal clock is stopped
+	if (bFastForwarding)
+	{
+		TickFastForward(DeltaTime);
+		return;
+	}
+
 	if (!bClockRunning || RealSecondsPerGameDay <= 0.0f)
 	{
 		return;
 	}
 
 	// Every 1 seconds in real time, how many hours will the in-game time tick over
-	const float HoursPerRealSecond = 24.0f / RealSecondsPerGameDay;
-	CurrentHour += DeltaTime * HoursPerRealSecond;
+	const float HoursPerRealSecond = 24.0f / RealSecondsPerGameDay * ClockSpeedMultiplier;
+	AdvanceTime(DeltaTime * HoursPerRealSecond);
+}
+
+void ATimeManager::AdvanceTime(float DeltaHours)
+{
+	CurrentHour += DeltaHours;
+
+	// Reached the cap: stop right there
+	if (HourCap >= 0.0f && CurrentHour >= HourCap)
+	{
+		CurrentHour = HourCap;
+		bClockRunning = false;
+		UpdateSunRotation();
+		OnTimeChanged.Broadcast(CurrentHour);
+		OnHourCapReached.Broadcast(CurrentHour);
+		return;
+	}
 
 	if (CurrentHour >= 24.0f)
 	{
@@ -34,10 +57,45 @@ void ATimeManager::Tick(float DeltaTime)
 		CurrentDay++;
 		OnNewDayStarted.Broadcast(CurrentDay);
 	}
-
 	UpdateSunRotation();
 	OnTimeChanged.Broadcast(CurrentHour);
 }
+
+void ATimeManager::FastForwardToHour(float TargetHour, float RealSeconds)
+{
+	TargetHour = FMath::Clamp(TargetHour, 0.0f, 24.0f);
+
+	// Already there or past it -- done
+	if (TargetHour <= CurrentHour)
+	{
+		OnFastForwardFinished.Broadcast();
+		return;
+	}
+
+	FFTargetHour = TargetHour;
+	FFHoursPerSecond = (TargetHour - CurrentHour) / FMath::Max(RealSeconds, 0.1f);
+	bFastForwarding = true;
+}
+
+void ATimeManager::TickFastForward(float DeltaTime)
+{
+	const float Remaining = FFTargetHour - CurrentHour;
+	AdvanceTime(FMath::Min(FFHoursPerSecond * DeltaTime, Remaining));
+
+	const bool bReachedTarget = CurrentHour >= FFTargetHour - KINDA_SMALL_NUMBER;
+	const bool bHitCap = HourCap >= 0.0f && CurrentHour >= HourCap - KINDA_SMALL_NUMBER;
+	if (bReachedTarget || bHitCap)
+	{
+		FinishFastForward();
+	}
+}
+
+void ATimeManager::FinishFastForward()
+{
+	bFastForwarding = false;
+	OnFastForwardFinished.Broadcast();
+}
+
 
 void ATimeManager::SetTimeOfDay(float NewHour)
 {
@@ -64,6 +122,8 @@ void ATimeManager::UpdateSunRotation()
 
 void ATimeManager::StartNewDayAt(float NewHour)
 {
+	bFastForwarding = false;
+
 	// Jumping days skips midnight, so bump the day manually
 	CurrentDay++;
 	OnNewDayStarted.Broadcast(CurrentDay);

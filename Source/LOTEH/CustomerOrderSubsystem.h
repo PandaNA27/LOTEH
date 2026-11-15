@@ -15,6 +15,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnOrderAdded, const FCustomerOrder&
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnOrderEnded, const FCustomerOrder&, Order, EOrderEndReason, Reason, int32, Payment);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnOrderFailureCountChanged, int32, FailureCount);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnOrderFailureLimitReached);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnCustomerDialogueResolved, FName, DefId, bool, bAccepted, int32, OrderId); // Order dialogue finished: accepted or not
 
 UCLASS()
 class LOTEH_API UCustomerOrderSubsystem : public UGameInstanceSubsystem
@@ -28,7 +29,16 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Customer Order")
 	void InitOrderSystem(UDataTable* InOrderDefTable, int32 InMaxFailures = 5, int32 InMaxDeferredPerDay = 2);
 
+	// ---------- Stage ----------
+	// Tutorial (day 0) done, survives level reload
+	UFUNCTION(BlueprintPure, Category = "Customer Order|Stage")
+	bool IsTutorialCompleted() const { return bTutorialCompleted; }
+
+	UFUNCTION(BlueprintCallable, Category = "Customer Order|Stage")
+	void MarkTutorialCompleted() { bTutorialCompleted = true; }
+
 	// ---------- Create orders ----------
+	// Play the order dialogue, accept or decline by dialogue effect
 	UFUNCTION(BlueprintCallable, Category = "Customer Order")
 	bool StartCustomerOrderDialogue(FName DefId, TSubclassOf<UUserWidget> DialogueWidgetClass);
 
@@ -41,7 +51,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Customer Order")
 	FName PickRandomOrderDef();
 
-	// Fixed defs due this session (returned once only)
+	// Fixed defs due this day & session (returned once only)
 	UFUNCTION(BlueprintCallable, Category = "Customer Order")
 	TArray<FName> ConsumeFixedDefsForSession(int32 Day, EShopPhase Session);
 
@@ -53,6 +63,21 @@ public:
 	// Hand over a pill: false = order not found; Payment = the pill's own price
 	UFUNCTION(BlueprintCallable, Category = "Customer Order")
 	bool DeliverPill(int32 OrderId, const FPillOutcome& Pill, EOrderEndReason& OutReason, int32& OutPayment);
+
+	// Player refuses to trade (counts as failure)
+	UFUNCTION(BlueprintCallable, Category = "Customer Order")
+	void AbandonOrder(int32 OrderId);
+
+	// On-site order held by a waiting customer: does not expire at closing time until delivered/refused
+	UFUNCTION(BlueprintCallable, Category = "Customer Order")
+	void SetHeldOrder(int32 OrderId) { HeldOrderId = OrderId; }
+
+	UFUNCTION(BlueprintCallable, Category = "Customer Order")
+	void ClearHeldOrder() { HeldOrderId = -1; }
+
+	// Reset order state (tutorial flag is kept)
+	UFUNCTION(BlueprintCallable, Category = "Customer Order")
+	void ResetOrderState();
 
 	// ---------- Queries ----------
 	UFUNCTION(BlueprintPure, Category = "Customer Order")
@@ -74,7 +99,7 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Customer Order|Events")
 	FOnOrderAdded OnOrderAdded;
 
-	// Order ended (delivered / wrong / expired)
+	// Order ended (delivered / wrong / expired / abandoned)
 	UPROPERTY(BlueprintAssignable, Category = "Customer Order|Events")
 	FOnOrderEnded OnOrderEnded;
 
@@ -85,12 +110,27 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Customer Order|Events")
 	FOnOrderFailureLimitReached OnFailureLimitReached;
 
+	// Order dialogue resolved
+	UPROPERTY(BlueprintAssignable, Category = "Customer Order|Events")
+	FOnCustomerDialogueResolved OnCustomerDialogueResolved;
+
 private:
+	enum class EDecision : uint8 
+	{ 
+		Unknown, 
+		Accepted, 
+		Declined 
+	};
+
 	UFUNCTION()
 	void HandleTimeChanged(float NewHour);
 
 	UFUNCTION()
 	void HandleDialogueEnded();
+
+	// Bound to DialogueSubsystem::OnDialogueEffect, recognises AcceptOrder / DeclineOrder
+	UFUNCTION()
+	void HandleDialogueEffect(FName EffectId);
 
 	const FCustomerOrderDef* FindDef(FName DefId) const;
 	AOperationManager* GetOperationManager();
@@ -112,9 +152,12 @@ private:
 
 	TSet<FName> UsedFixedDefs;
 	FName PendingDefId = NAME_None; // def whose dialogue is playing
+	EDecision PendingDecision = EDecision::Unknown;
 
+	int32 HeldOrderId = -1;
 	int32 NextOrderId = 1;
 	int32 FailureCount = 0;
 	int32 MaxFailures = 5;
 	bool bFailureLimitReached = false;
+	bool bTutorialCompleted = false;
 };
