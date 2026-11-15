@@ -34,9 +34,32 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mixing")
 	float MixingStirCooldown = 0.4f;   // seconds between counted stirs
 
+	// Full back-and-forth cycles one arrow needs (1 cycle = there and back)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mixing")
+	int32 MixingCyclesPerArrow = 3;
+
+	// Same idea as grinding: how far the mouse must travel one way for it to count
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mixing")
+	float MixingMinStrokeDistance = 8.f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mixing")
+	float MixingTurnTolerance = 2.f;
+
+	// Seconds between one arrow finishing and the next one appearing
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mixing")
+	float MixingArrowDelay = 1.5f;
+
+	// Seconds after the last arrow before moving on to molding
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mixing")
+	float MixingFinishDelay = 2.0f;
+
 	// --- Molding ---
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Molding")
 	float MoldingRequiredProgress = 100.f;
+
+	// Seconds to wait after rolling finishes (balls roll out) before leaving the crafting process
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Molding")
+	float MoldingFinishDelay = 3.0f;
 
 	// --- Furnace ---
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Furnace")

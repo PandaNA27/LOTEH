@@ -4,7 +4,9 @@
 
 #include "CoreMinimal.h"
 #include "CraftingState.h"
+#include "Engine/EngineTypes.h"
 #include "MoldingState.generated.h"
+
 
 UENUM(BlueprintType)
 enum class EMoldingPhase : uint8
@@ -15,6 +17,7 @@ enum class EMoldingPhase : uint8
 	Completed
 };
 
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnMoldingRolled);
 UCLASS()
 class LOTEH_API UMoldingState : public UCraftingState
 {
@@ -24,6 +27,10 @@ public:
 	virtual void EnterState() override;
 	virtual void UpdateInteraction(const FVector2D& DragDelta) override;
 	virtual ECraftingStage GetStage() const override;
+	virtual void ExitState() override;
+
+	UPROPERTY(BlueprintAssignable)
+	FOnMoldingRolled OnMoldingRolled;
 
 	UFUNCTION(BlueprintCallable)
 	void PlaceInMold();
@@ -45,4 +52,6 @@ public:
 private:
 	EMoldingPhase CurrentPhase = EMoldingPhase::PlaceInMold;
 	float MoldingProgress = 0.0f;
+	void AfterRollDelay();
+	FTimerHandle FinishDelayHandle;
 };

@@ -3,6 +3,8 @@
 
 #include "MoldingState.h"
 #include "CraftingComponent.h"
+#include "TimerManager.h"
+#include "Engine/World.h"
 
 void UMoldingState::EnterState()
 {
@@ -38,7 +40,18 @@ void UMoldingState::UpdateInteraction(const FVector2D& DragDelta)
 	if (MoldingProgress >= Required)
 	{
 		CurrentPhase = EMoldingPhase::Completed;
-		FinishState();
+		OnMoldingRolled.Broadcast();
+
+		const float Delay = (CraftingOwner && CraftingOwner->GetTuningData()) ? CraftingOwner->GetTuningData()->MoldingFinishDelay : 3.f;
+		UWorld* World = CraftingOwner ? CraftingOwner->GetWorld() : nullptr;
+		if (World && Delay > 0.f)
+		{
+			World->GetTimerManager().SetTimer(FinishDelayHandle, this, &UMoldingState::AfterRollDelay, Delay, false);
+		}
+		else
+		{
+			FinishState();
+		}
 	}
 }
 
@@ -52,4 +65,18 @@ float UMoldingState::GetMoldingProgressPercent() const
 	const float Required = (CraftingOwner && CraftingOwner->GetTuningData())
 		? CraftingOwner->GetTuningData()->MoldingRequiredProgress : 100.f;
 	return Required > 0.f ? FMath::Clamp(MoldingProgress / Required, 0.f, 1.f) : 0.f;
+}
+
+void UMoldingState::AfterRollDelay()
+{
+	FinishState();
+}
+
+void UMoldingState::ExitState()
+{
+	Super::ExitState();
+	if (CraftingOwner && CraftingOwner->GetWorld())
+	{
+		CraftingOwner->GetWorld()->GetTimerManager().ClearTimer(FinishDelayHandle);
+	}
 }
