@@ -43,6 +43,7 @@ void ACustomerDirector::BeginPlay()
 
 	OrderSubsystem->OnCustomerDialogueResolved.AddUniqueDynamic(this, &ACustomerDirector::HandleDialogueResolved);
 	OrderSubsystem->OnOrderEnded.AddUniqueDynamic(this, &ACustomerDirector::HandleOrderEnded);
+	OrderSubsystem->OnFailureLimitReached.AddUniqueDynamic(this, &ACustomerDirector::HandleFailureLimitReached);
 
 	OperationManagerRef->OnShopOpened.AddUniqueDynamic(this, &ACustomerDirector::HandleShopOpened);
 	OperationManagerRef->OnShopClosed.AddUniqueDynamic(this, &ACustomerDirector::HandleShopClosed);
@@ -76,6 +77,7 @@ void ACustomerDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
 	{
 		OrderSubsystem->OnCustomerDialogueResolved.RemoveDynamic(this, &ACustomerDirector::HandleDialogueResolved);
 		OrderSubsystem->OnOrderEnded.RemoveDynamic(this, &ACustomerDirector::HandleOrderEnded);
+		OrderSubsystem->OnFailureLimitReached.RemoveDynamic(this, &ACustomerDirector::HandleFailureLimitReached);
 	}
 
 	if (UGameInstance* GI = GetGameInstance())
@@ -190,6 +192,26 @@ void ACustomerDirector::HandleShopClosed()
 void ACustomerDirector::HandleNewDayStarted(int32 NewDay)
 {
 	FillerCountToday = 0;
+
+	// New day: the day income starts from 0 again
+	if (OrderSubsystem)
+	{
+		OrderSubsystem->ResetDayIncome();
+	}
+}
+
+void ACustomerDirector::HandleFailureLimitReached()
+{
+	// Bad ending: no more customers, the clock stops. Blueprint shows the game over screen
+	bGameOver = true;
+	GetWorldTimerManager().ClearTimer(NextVisitHandle);
+	GetWorldTimerManager().ClearTimer(DialogueRetryHandle);
+	VisitQueue.Reset();
+
+	if (TimeManagerRef)
+	{
+		TimeManagerRef->SetClockRunning(false);
+	}
 }
 
 void ACustomerDirector::HandleTimeChanged(float NewHour)
@@ -281,7 +303,7 @@ void ACustomerDirector::EnqueueVisit(const FCustomerVisit& Visit)
 
 void ACustomerDirector::TryStartNextVisit()
 {
-	if (bTutorialStage || bHasVisit || !OrderSubsystem || !OperationManagerRef || !TimeManagerRef)
+	if (bGameOver || bTutorialStage || bHasVisit || !OrderSubsystem || !OperationManagerRef || !TimeManagerRef)
 	{
 		return;
 	}

@@ -49,6 +49,11 @@ bool AOperationManager::CanOpenShop() const
 	return Hour >= PhaseConfigs[0].StartHour && Hour < DayEndHour;
 }
 
+bool AOperationManager::IsFinalDay() const
+{
+	return TimeManagerRef && TimeManagerRef->GetCurrentDay() >= FinalDay;
+}
+
 void AOperationManager::OpenShop()
 {
 	if (!CanOpenShop())
