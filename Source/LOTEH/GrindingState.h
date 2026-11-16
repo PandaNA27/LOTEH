@@ -18,10 +18,12 @@ public:
 
 private:
 	//float GrindingProgress = 0.0f;
-
-	float LastDirection = 0.0f;
+	float HandlePos = 0.0f;      // running total of vertical mouse movement
+	float ExtremePos = 0.0f;     // furthest point reached in the current direction
+	float LastTurnPos = 0.0f;    // where the last turn-around happened
+	float LastDirection = 0.0f;  // 0 = not started yet
 	int32 StrokeCount = 0;
-
+	void ResetStrokeTracking();
 public:
 	UFUNCTION(BlueprintPure)
 	float GetGrindProgressFraction() const;

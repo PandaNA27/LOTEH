@@ -5,13 +5,20 @@
 #include "CraftingComponent.h"
 #include "TutorialManagerSubsystem.h"
 
+void UGrindingState::ResetStrokeTracking()
+{
+	HandlePos = 0.0f;
+	ExtremePos = 0.0f;
+	LastTurnPos = 0.0f;
+	LastDirection = 0.0f;
+}
+
 void UGrindingState::EnterState()
 {
 	Super::EnterState();
 
 	StrokeCount = 0;
-	LastDirection = 0.0f;
-	//GrindingProgress = 0.0f;
+	ResetStrokeTracking();
 
 	UE_LOG(LogTemp,	Warning, TEXT("Grinding Started"));
 }
@@ -21,20 +28,58 @@ void UGrindingState::UpdateInteraction(const FVector2D& DragDelta)
 	if (bFinished || !CraftingOwner)
 		return;
 
-	if (FMath::Abs(DragDelta.Y) < 0.5f)
+	if (FMath::IsNearlyZero(DragDelta.Y))
 		return;
 
 	if (CraftingOwner->GetCurrentGrindIngredient() == NAME_None)
 		return;
 
-	const float CurrentDirection = FMath::Sign(DragDelta.Y);
+	const UCraftingTuningData* Tuning = CraftingOwner->GetTuningData();
+	const float MinStrokeDistance = Tuning ? Tuning->GrindingMinStrokeDistance : 120.f;
+	const float TurnTolerance = Tuning ? Tuning->GrindingTurnTolerance : 20.f;
 
-	if (LastDirection != 0.0f && CurrentDirection != LastDirection)
+	HandlePos += DragDelta.Y;
+
+	if (LastDirection == 0.0f)
 	{
-		StrokeCount++;
-		UE_LOG(LogTemp, Warning, TEXT("STROKE COUNT: %d"), StrokeCount);
+		LastDirection = FMath::Sign(DragDelta.Y);
+		ExtremePos = HandlePos;
+		LastTurnPos = HandlePos - DragDelta.Y;
 	}
-	LastDirection = CurrentDirection;
+	else if (LastDirection > 0.0f)
+	{
+		if (HandlePos > ExtremePos)
+		{
+			ExtremePos = HandlePos;
+		}
+		else if (ExtremePos - HandlePos > TurnTolerance)
+		{
+			if (ExtremePos - LastTurnPos >= MinStrokeDistance)
+			{
+				StrokeCount++;
+			}
+			LastTurnPos = ExtremePos;
+			ExtremePos = HandlePos;
+			LastDirection = -1.0f;
+		}
+	}
+	else
+	{
+		if (HandlePos < ExtremePos)
+		{
+			ExtremePos = HandlePos;
+		}
+		else if (HandlePos - ExtremePos > TurnTolerance)
+		{
+			if (LastTurnPos - ExtremePos >= MinStrokeDistance)
+			{
+				StrokeCount++;
+			}
+			LastTurnPos = ExtremePos;
+			ExtremePos = HandlePos;
+			LastDirection = 1.0f;
+		}
+	}
 
 	const int32 RequiredStrokesPerUnit = (CraftingOwner->GetTuningData())? CraftingOwner->GetTuningData()->GrindingRequiredStrokesPerUnit: 3;
 	const int32 Quantity = FMath::Max(1, CraftingOwner->GetCurrentGrindQuantity());
@@ -45,7 +90,7 @@ void UGrindingState::UpdateInteraction(const FVector2D& DragDelta)
 		const FName JustGround = CraftingOwner->GetCurrentGrindIngredient();
 
 		StrokeCount = 0;
-		LastDirection = 0.0f;
+		ResetStrokeTracking();
 
 		const bool bMoreLeft = CraftingOwner->AdvanceGrindQueue();
 
@@ -70,28 +115,6 @@ void UGrindingState::UpdateInteraction(const FVector2D& DragDelta)
 			FinishState();
 		}
 	}
-
-	//GrindingProgress += FMath::Abs(DragDelta.Y);
-
-	//const float RequiredProgressPerUnit = (CraftingOwner->GetTuningData()) ? CraftingOwner->GetTuningData()->GrindingRequiredProgressPerUnit : 100.f;
-
-	//const int32 Quantity = FMath::Max(1, CraftingOwner->GetCurrentGrindQuantity());
-	//const float RequiredForThisIngredient = RequiredProgressPerUnit * Quantity;
-
-	//if (GrindingProgress >= RequiredForThisIngredient)
-	//{
-	//	CraftingOwner->OnIngredientGround.Broadcast(CraftingOwner->GetCurrentGrindIngredient());
-
-	//	if (CraftingOwner->AdvanceGrindQueue())
-	//	{
-	//		GrindingProgress = 0.0f; // Next ingredient - stay in Grinding stage
-	//	}
-	//	else
-	//	{
-	//		FinishState(); // Every staged ingredient has been ground - move on to Mixing
-	//	}
-	//}
-
 }
 
 float UGrindingState::GetGrindProgressFraction() const
@@ -102,11 +125,8 @@ float UGrindingState::GetGrindProgressFraction() const
 	if (CraftingOwner->GetCurrentGrindIngredient() == NAME_None)
 		return 0.0f;
 
-	//const float RequiredProgressPerUnit = (CraftingOwner->GetTuningData()) ? CraftingOwner->GetTuningData()->GrindingRequiredProgressPerUnit : 100.f;
 	const int32 RequiredStrokesPerUnit = (CraftingOwner->GetTuningData())? CraftingOwner->GetTuningData()->GrindingRequiredStrokesPerUnit: 3;
 	const int32 Quantity = FMath::Max(1, CraftingOwner->GetCurrentGrindQuantity());
-	//const float RequiredForThisIngredient = RequiredProgressPerUnit * Quantity;
-	//return RequiredForThisIngredient > 0.0f ? FMath::Clamp(GrindingProgress / RequiredForThisIngredient, 0.0f, 1.0f) : 0.0f;
 
 	const int32 RequiredStrokes = RequiredStrokesPerUnit * Quantity;
 	return RequiredStrokes > 0 ? FMath::Clamp((float)StrokeCount / (float)RequiredStrokes, 0.0f, 1.0f) : 0.0f;
