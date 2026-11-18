@@ -8,6 +8,8 @@
 #include "CraftingFixtureActor.h"
 #include "TutorialManagerSubsystem.h"
 #include "PlayerInventoryComponent.h"
+#include "TimerManager.h"
+#include "Engine/World.h"
 
 ACraftingTableActor::ACraftingTableActor()
 {
@@ -113,6 +115,8 @@ void ACraftingTableActor::HandleTablePhaseCompleted()
 
 void ACraftingTableActor::HandleCraftStageChanged(ECraftingStage NewStage)
 {
+	GetWorldTimerManager().ClearTimer(CameraDelayHandle);
+
 	if (NewStage != ECraftingStage::Grinding && NewStage != ECraftingStage::Mixing && NewStage != ECraftingStage::Molding)
 		return;
 
@@ -125,7 +129,16 @@ void ACraftingTableActor::HandleCraftStageChanged(ECraftingStage NewStage)
 	}
 
 	CurrentFixture = NewFixture;
-	OnCameraTransitionRequested.Broadcast(PreviousFixture, NewFixture);
+	if (NewStage == ECraftingStage::Molding && MoldingCameraDelay > 0.f)
+	{
+		PendingPreviousFixture = PreviousFixture;
+		PendingNewFixture = NewFixture;
+		GetWorldTimerManager().SetTimer(CameraDelayHandle, this, &ACraftingTableActor::FireCameraTransition, MoldingCameraDelay, false);
+	}
+	else
+	{
+		OnCameraTransitionRequested.Broadcast(PreviousFixture, NewFixture);
+	}
 }
 
 FText ACraftingTableActor::GetInteractionText_Implementation()
@@ -136,4 +149,11 @@ FText ACraftingTableActor::GetInteractionText_Implementation()
 	}
 
 	return FText::FromString(TEXT("Press E to Interact"));
+}
+
+void ACraftingTableActor::FireCameraTransition()
+{
+	OnCameraTransitionRequested.Broadcast(PendingPreviousFixture, PendingNewFixture);
+	PendingPreviousFixture = nullptr;
+	PendingNewFixture = nullptr;
 }

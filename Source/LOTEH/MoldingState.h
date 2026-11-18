@@ -38,6 +38,9 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void CloseLid();
 
+	UFUNCTION(BlueprintCallable)
+	void AddRollProgress(float Amount);
+
 	UFUNCTION(BlueprintPure)
 	EMoldingPhase GetCurrentPhase() const
 	{

@@ -13,6 +13,7 @@ class LOTEH_API UCraftingTuningData : public UDataAsset
 
 public:
 	// --- Grinding ---
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Grinding")
 	float GrindingRequiredProgressPerUnit = 100.f;
 
@@ -27,6 +28,7 @@ public:
 	float GrindingTurnTolerance = 20.f;
 
 	// --- Mixing ---
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mixing")
 	int32 MixingRequiredDirectionMatches = 3;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Mixing")
@@ -54,6 +56,7 @@ public:
 	float MixingFinishDelay = 2.0f;
 
 	// --- Molding ---
+	//Total roller travel needed to finish molding. Formula: 2 x RollHalfLength x number of passes. One pass = the roller travels the full roll length once in one direction (up + down = 2 passes). Example: RollHalfLength 15, 6 passes = 180.
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Molding")
 	float MoldingRequiredProgress = 100.f;
 
@@ -62,6 +65,7 @@ public:
 	float MoldingFinishDelay = 3.0f;
 
 	// --- Furnace ---
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Furnace")
 	float FurnaceRiseSpeed = 40.f;
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Furnace")
