@@ -1,5 +1,3 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
 #pragma once
 
 #include "CoreMinimal.h"
@@ -35,6 +33,11 @@ private:
 public:
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
 	bool AddItem(FName ItemID, int32 Amount);
+
+	// Whether it would fit (adds nothing)
+	// The merchant checks this before buying
+	UFUNCTION(BlueprintPure, Category = "Inventory")
+	bool CanAddItem(FName ItemID, int32 Amount) const;
 
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
 	bool RemoveItem(FName ItemID, int32 Amount);

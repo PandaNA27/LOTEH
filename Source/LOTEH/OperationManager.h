@@ -1,16 +1,19 @@
-#pragma once
+﻿#pragma once
 
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "AudioLibrary.h"
 #include "OperationManager.generated.h"
 
+class UTutorialManagerSubsystem;
+class UProgressionSubsystem;
+
 UENUM(BlueprintType)
 enum class EShopPhase : uint8
 {
-	Morning UMETA(DisplayName = "Morning"),
-	Noon UMETA(DisplayName = "Noon"),
-	Afternoon UMETA(DisplayName = "Afternoon")
+	Morning		UMETA(DisplayName = "Morning"),
+	Noon		UMETA(DisplayName = "Noon"),
+	Afternoon	UMETA(DisplayName = "Afternoon")
 };
 
 // Why closing was refused, for the UI hint
@@ -19,9 +22,21 @@ enum class EShopCloseBlockReason : uint8
 {
 	None            UMETA(DisplayName = "None"),
 	ShopNotOpen     UMETA(DisplayName = "ShopNotOpen"),
-	NotClosingTime  UMETA(DisplayName = "NotClosingTime"),   // Not closing time yet
-	CustomerPending UMETA(DisplayName = "CustomerPending")   // A customer is at the door or queued
+	NotClosingTime  UMETA(DisplayName = "NotClosingTime"), // Not closing time yet
+	CustomerPending UMETA(DisplayName = "CustomerPending") // A customer is at the door or queued
 
+};
+
+// Real actions that cost game time. Walking and dialogue are NOT here
+UENUM(BlueprintType)
+enum class EShopTimeAction : uint8
+{
+	TakeIngredients UMETA(DisplayName = "TakeIngredients"), // Confirm ingredients from cabinet
+	GrindStage      UMETA(DisplayName = "GrindStage"),
+	MixStage        UMETA(DisplayName = "MixStage"),
+	MoldStage       UMETA(DisplayName = "MoldStage"),
+	FurnaceStage    UMETA(DisplayName = "FurnaceStage"),
+	ServeCustomer   UMETA(DisplayName = "ServeCustomer") // Hand the pill to the customer
 };
 
 USTRUCT(BlueprintType)
@@ -43,6 +58,50 @@ struct FShopPhaseConfig
 	float CustomerFrequencyMultiplier = 1.0f;
 };
 
+// One kind of pill sold today
+USTRUCT(BlueprintType)
+struct FSoldPillRecord
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Day Report")
+	FName RecipeID;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Day Report")
+	FText PillName;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Day Report")
+	int32 Quantity = 0;
+
+	// Total spirit stones from this pill
+	UPROPERTY(BlueprintReadOnly, Category = "Day Report")
+	int32 TotalEarned = 0;
+};
+
+// End-of-day result data for the UI
+USTRUCT(BlueprintType)
+struct FDayReport
+{
+	GENERATED_BODY()
+
+	UPROPERTY(BlueprintReadOnly, Category = "Day Report")
+	int32 Day = 0;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Day Report")
+	TArray<FSoldPillRecord> SoldPills;
+
+	UPROPERTY(BlueprintReadOnly, Category = "Day Report")
+	int32 TotalPillsSold = 0;
+
+	// Earned today
+	UPROPERTY(BlueprintReadOnly, Category = "Day Report")
+	int32 TotalEarned = 0;
+
+	// Total currency after today
+	UPROPERTY(BlueprintReadOnly, Category = "Day Report")
+	int32 SpiritStonesTotal = 0;
+};
+
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnShopOpened);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnShopClosed);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnShopPhaseChanged, EShopPhase, NewPhase);
@@ -51,7 +110,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCultivationChosen, bool, bCultiva
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnShopClosingSoon, float, MinutesLeft); // Closing soon hint, param = game minutes left
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnShopClosingTime); // Closing time reached, wait for the player to use the curtain
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnCloseShopBlocked, EShopCloseBlockReason, Reason); // Player tried to close but was refused
-
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTutorialStageFinished); // Last tutorial day is over, load the real map
 
 UCLASS(Blueprintable)
 class LOTEH_API AOperationManager : public AActor
@@ -60,6 +119,10 @@ class LOTEH_API AOperationManager : public AActor
 
 public:
 	AOperationManager();
+
+	// Get the OperationManager in the level from any Blueprint
+	UFUNCTION(BlueprintPure, Category = "Shop Operation", meta = (WorldContext = "WorldContextObject"))
+	static AOperationManager* Get(const UObject* WorldContextObject);
 
 protected:
 	virtual void BeginPlay() override;
@@ -82,6 +145,29 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop Operation")
 	ELotehSFX PhaseChangeSFX = ELotehSFX::None;
 
+	// ---------- Tutorial stage ----------
+	// Tick on in the tutorial map (starts at day 0)，leave off in the real map (starts at day 1)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop Operation|Tutorial")
+	bool bIsTutorialStage = false;
+
+	// Day number the tutorial map starts at
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop Operation|Tutorial")
+	int32 TutorialStartDay = 0;
+
+	// Last tutorial day. After it ends (cultivation chosen) we go to the real map. 0,1,2 = 3 days
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop Operation|Tutorial")
+	int32 TutorialLastDay = 2;
+
+	// ---------- Time cost of actions ----------
+	// Game minutes per action. Only counts while shop is open
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop Operation|Time")
+	TMap<EShopTimeAction, float> ActionTimeCostMinutes;
+
+	// ---------- Cultivation reward ----------
+	// Key = day number, Value = recipe ID given if the player chooses cultivate that day
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop Operation|Cultivation")
+	TMap<int32, FName> CultivationRewardRecipes;
+
 	UPROPERTY(BlueprintAssignable, Category = "Shop Operation|Events")
 	FOnShopOpened OnShopOpened;
 
@@ -91,6 +177,7 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Shop Operation|Events")
 	FOnShopPhaseChanged OnShopPhaseChanged;
 
+	// Day is over, start the result / cultivation flow (on tutorial day 0 it waits for the outro dialogue)
 	UPROPERTY(BlueprintAssignable, Category = "Shop Operation|Events")
 	FOnBusinessDayEnded OnBusinessDayEnded;
 
@@ -106,9 +193,12 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Shop Operation|Events")
 	FOnCloseShopBlocked OnCloseShopBlocked;
 
+	UPROPERTY(BlueprintAssignable, Category = "Shop Operation|Events")
+	FOnTutorialStageFinished OnTutorialStageFinished;
+
 	// The last day: clearing the game after this day ends
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop Operation", meta = (ClampMin = "1"))
-	int32 FinalDay = 3;
+	int32 FinalDay = 7;
 
 	UFUNCTION(BlueprintPure, Category = "Shop Operation")
 	bool IsFinalDay() const;
@@ -127,8 +217,20 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Shop Operation")
 	void CloseShop();
 
+	// Player picks cultivate or not. Cultivate + reward recipe today -> unlock it. 
+	// It does NOT jump to the next day, call StartNextDay after the black-screen sequence
 	UFUNCTION(BlueprintCallable, Category = "Shop Operation")
 	void ChooseCultivation(bool bCultivate);
+
+	// Recipe the player would get by cultivating today
+	// None if no reward or already owned
+	UFUNCTION(BlueprintPure, Category = "Shop Operation")
+	FName GetCultivationRewardRecipe() const;
+
+	// Go to the next day (morning, clock stopped). 
+	// If the last tutorial day is over, broadcast OnTutorialStageFinished instead
+	UFUNCTION(BlueprintCallable, Category = "Shop Operation")
+	void StartNextDay();
 
 	// Whether the shop can open now, check before the curtain interaction
 	UFUNCTION(BlueprintPure, Category = "Shop Operation")
@@ -166,6 +268,24 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Shop Operation")
 	int32 GetPendingCustomerCount() const { return PendingCustomerCount; }
 
+	// ---------- Action time ----------
+	// Call when the player does a time-costing action
+	// The cost comes from ActionTimeCostMinutes
+	UFUNCTION(BlueprintCallable, Category = "Shop Operation|Time")
+	void ConsumeActionTime(EShopTimeAction Action);
+
+	// Same but with a custom amount of game minutes
+	UFUNCTION(BlueprintCallable, Category = "Shop Operation|Time")
+	void ConsumeTimeMinutes(float GameMinutes);
+
+	// ---------- Sales ----------
+	// Call when a pill is sold: adds to today's report and pays spirit stones into the wallet
+	UFUNCTION(BlueprintCallable, Category = "Shop Operation|Sales")
+	void RecordPillSale(FName RecipeID, const FText& PillName, int32 Price);
+
+	UFUNCTION(BlueprintPure, Category = "Shop Operation|Sales")
+	FDayReport GetDayReport() const;
+
 protected:
 	// Change bgm etc. (exclude switching direct light angle -> under time manager)
 	UFUNCTION(BlueprintImplementableEvent, Category = "Shop Operation")
@@ -178,7 +298,17 @@ private:
 	UFUNCTION()
 	void HandleHourCapReached(float CappedHour);
 
+	// Only fire OnBusinessDayEnded once the tutorial outro dialogue is done
+	UFUNCTION()
+	void HandleTutorialOutroFinished();
+
 	int32 ResolvePhaseIndexForHour(float Hour) const;
+
+	UTutorialManagerSubsystem* GetTutorial() const;
+	UProgressionSubsystem* GetProgression() const;
+
+	// Fire OnBusinessDayEnded now, or wait for the tutorial outro
+	void BroadcastDayEndedWhenReady();
 
 	UPROPERTY()
 	bool bIsShopOpen = false;
@@ -196,12 +326,10 @@ private:
 
 	int32 CurrentPhaseIndex = 0;
 
+	// Today's sales
+	TArray<FSoldPillRecord> TodaySales;
+	int32 TodayEarned = 0;
+
 	void PlayCurrentPhaseBGM();
 	void PlayPhaseChangeSFX();
-
-	UFUNCTION()
-	void HandleTutorialFinished();
-
-	// Clock runs only while the shop is open and no tutorial is active
-	void UpdateClockState();
 };

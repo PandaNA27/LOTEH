@@ -1,16 +1,64 @@
 #include "OperationManager.h"
 #include "TimeManager.h"
 #include "AudioSubsystem.h"
-#include "DialogueSubsystem.h"
 #include "TutorialManagerSubsystem.h"
+#include "ProgressionSubsystem.h"
+#include "Engine/Engine.h"
+#include "Engine/World.h"
+#include "Engine/GameInstance.h"
+#include "Kismet/GameplayStatics.h"
+
+namespace
+{
+	// Action IDs sent to the tutorial, must match RequiredActionID in the steps table
+	const FName TutorialAction_ShopOpened(TEXT("ShopOpened"));
+	const FName TutorialAction_ClosingTime(TEXT("ClosingTime"));
+	const FName TutorialAction_ShopClosed(TEXT("ShopClosed"));
+}
 
 AOperationManager::AOperationManager()
 {
 	PrimaryActorTick.bCanEverTick = false;
 
-	PhaseConfigs.Add(FShopPhaseConfig{EShopPhase::Morning, 6.0f, ELotehBGM::ShopMorning, 0.8f});
-	PhaseConfigs.Add(FShopPhaseConfig{EShopPhase::Noon, 10.0f, ELotehBGM::ShopNoon, 1.5f});
-	PhaseConfigs.Add(FShopPhaseConfig{EShopPhase::Afternoon, 14.0f, ELotehBGM::ShopAfternoon, 1.0f});
+	PhaseConfigs.Add(FShopPhaseConfig{ EShopPhase::Morning, 6.0f, ELotehBGM::ShopMorning, 0.8f });
+	PhaseConfigs.Add(FShopPhaseConfig{ EShopPhase::Noon, 10.0f, ELotehBGM::ShopNoon, 1.5f });
+	PhaseConfigs.Add(FShopPhaseConfig{ EShopPhase::Afternoon, 14.0f, ELotehBGM::ShopAfternoon, 1.0f });
+
+	// Default game minutes per action, tweak in Blueprint Class Defaults
+	ActionTimeCostMinutes.Add(EShopTimeAction::TakeIngredients, 15.0f);
+	ActionTimeCostMinutes.Add(EShopTimeAction::GrindStage, 10.0f);
+	ActionTimeCostMinutes.Add(EShopTimeAction::MixStage, 10.0f);
+	ActionTimeCostMinutes.Add(EShopTimeAction::MoldStage, 10.0f);
+	ActionTimeCostMinutes.Add(EShopTimeAction::FurnaceStage, 30.0f);
+	ActionTimeCostMinutes.Add(EShopTimeAction::ServeCustomer, 5.0f);
+}
+
+AOperationManager* AOperationManager::Get(const UObject* WorldContextObject)
+{
+	if (!GEngine)
+	{
+		return nullptr;
+	}
+
+	const UWorld* World = GEngine->GetWorldFromContextObject(WorldContextObject, EGetWorldErrorMode::ReturnNull);
+	if (!World)
+	{
+		return nullptr;
+	}
+
+	return Cast<AOperationManager>(UGameplayStatics::GetActorOfClass(World, AOperationManager::StaticClass()));
+}
+
+UTutorialManagerSubsystem* AOperationManager::GetTutorial() const
+{
+	UGameInstance* GI = GetGameInstance();
+	return GI ? GI->GetSubsystem<UTutorialManagerSubsystem>() : nullptr;
+}
+
+UProgressionSubsystem* AOperationManager::GetProgression() const
+{
+	UGameInstance* GI = GetGameInstance();
+	return GI ? GI->GetSubsystem<UProgressionSubsystem>() : nullptr;
 }
 
 void AOperationManager::BeginPlay()
@@ -19,20 +67,19 @@ void AOperationManager::BeginPlay()
 	bIsShopOpen = false;
 	bAfterHours = false;
 	PendingCustomerCount = 0;
+	TodaySales.Reset();
+	TodayEarned = 0;
 
 	if (TimeManagerRef)
 	{
 		TimeManagerRef->OnTimeChanged.AddDynamic(this, &AOperationManager::HandleTimeChanged);
 		TimeManagerRef->OnHourCapReached.AddDynamic(this, &AOperationManager::HandleHourCapReached);
-		// Clock stays stopped while the shop is closed, it runs only after opening
-		TimeManagerRef->SetClockRunning(false);
-	}
 
-	if (UGameInstance* GI = GetGameInstance())
-	{
-		if (UTutorialManagerSubsystem* Tutorial = GI->GetSubsystem<UTutorialManagerSubsystem>())
+		// Tutorial map starts at day 0
+		// The real map keeps the default day 1
+		if (bIsTutorialStage)
 		{
-			Tutorial->OnTutorialFinished.AddUniqueDynamic(this, &AOperationManager::HandleTutorialFinished);
+			TimeManagerRef->SetCurrentDay(TutorialStartDay);
 		}
 	}
 }
@@ -73,14 +120,18 @@ void AOperationManager::OpenShop()
 	CurrentPhase = PhaseConfigs[CurrentPhaseIndex].Phase;
 
 	OnShopOpened.Broadcast();
-	// Tutorial may have started inside the broadcast, so decide the clock after it
-	UpdateClockState();
 	OnShopPhaseChanged.Broadcast(CurrentPhase);
 
 	UE_LOG(LogTemp, Warning, TEXT("[OperationManager] about to play BGM: %s"), *UEnum::GetValueAsString(PhaseConfigs[CurrentPhaseIndex].PhaseBGM));
 	PlayCurrentPhaseBGM();
 
 	OnPhaseVisualUpdate(CurrentPhase, PhaseConfigs[CurrentPhaseIndex]);
+
+	// Tell the tutorial last, because it triggers the next step (customer arrives)
+	if (UTutorialManagerSubsystem* Tutorial = GetTutorial())
+	{
+		Tutorial->NotifyAction(TutorialAction_ShopOpened);
+	}
 }
 
 bool AOperationManager::CanCloseShop(EShopCloseBlockReason& OutReason) const
@@ -137,7 +188,6 @@ void AOperationManager::ForceCloseShop(bool bBroadcastDayEnded)
 	// The clock stops after closing, until the next opening
 	if (TimeManagerRef)
 	{
-		TimeManagerRef->SetClockRunning(false);
 		TimeManagerRef->ClearHourCap();
 	}
 
@@ -151,6 +201,63 @@ void AOperationManager::ForceCloseShop(bool bBroadcastDayEnded)
 	{
 		OnBusinessDayEnded.Broadcast();
 	}
+
+	// Completes the last tutorial step "close shop" (this finishes the tutorial and schedules the outro)
+	if (UTutorialManagerSubsystem* Tutorial = GetTutorial())
+	{
+		Tutorial->NotifyAction(TutorialAction_ShopClosed);
+	}
+
+	if (bBroadcastDayEnded)
+	{
+		BroadcastDayEndedWhenReady();
+	}
+}
+
+void AOperationManager::BroadcastDayEndedWhenReady()
+{
+	// Tutorial outro still pending: wait for it so the black screen does not cut it off
+	UTutorialManagerSubsystem* Tutorial = GetTutorial();
+	if (Tutorial && Tutorial->IsOutroPending())
+	{
+		Tutorial->OnTutorialOutroFinished.AddUniqueDynamic(this, &AOperationManager::HandleTutorialOutroFinished);
+		return;
+	}
+
+	OnBusinessDayEnded.Broadcast();
+}
+
+void AOperationManager::HandleTutorialOutroFinished()
+{
+	if (UTutorialManagerSubsystem* Tutorial = GetTutorial())
+	{
+		Tutorial->OnTutorialOutroFinished.RemoveDynamic(this, &AOperationManager::HandleTutorialOutroFinished);
+	}
+
+	OnBusinessDayEnded.Broadcast();
+}
+
+FName AOperationManager::GetCultivationRewardRecipe() const
+{
+	if (!TimeManagerRef)
+	{
+		return NAME_None;
+	}
+
+	const FName* Reward = CultivationRewardRecipes.Find(TimeManagerRef->GetCurrentDay());
+	if (!Reward || Reward->IsNone())
+	{
+		return NAME_None;
+	}
+
+	// Already owned: nothing new to give
+	const UProgressionSubsystem* Progression = GetProgression();
+	if (Progression && Progression->HasRecipe(*Reward))
+	{
+		return NAME_None;
+	}
+
+	return *Reward;
 }
 
 void AOperationManager::ChooseCultivation(bool bCultivate)
@@ -161,21 +268,134 @@ void AOperationManager::ChooseCultivation(bool bCultivate)
 		return;
 	}
 
-	OnCultivationChosen.Broadcast(bCultivate);
-
-	if (TimeManagerRef && PhaseConfigs.Num() > 0)
+	if (bCultivate)
 	{
-		// Jump to next morning, the clock stays stopped until the curtain is used
-		TimeManagerRef->StartNewDayAt(PhaseConfigs[0].StartHour);
+		const FName Reward = GetCultivationRewardRecipe();
+		if (!Reward.IsNone())
+		{
+			if (UProgressionSubsystem* Progression = GetProgression())
+			{
+				Progression->UnlockRecipe(Reward);
+			}
+		}
 	}
 
+	OnCultivationChosen.Broadcast(bCultivate);
 }
+
+void AOperationManager::StartNextDay()
+{
+	if (bIsShopOpen)
+	{
+		return;
+	}
+
+	const int32 Day = TimeManagerRef ? TimeManagerRef->GetCurrentDay() : 0;
+
+	// Last tutorial day is over: leave the tutorial map instead of starting another day
+	if (bIsTutorialStage && Day >= TutorialLastDay)
+	{
+		// Last tutorial-map day over = the whole tutorial is finished
+		if (UTutorialManagerSubsystem* Tutorial = GetTutorial())
+		{
+			Tutorial->MarkTutorialCompleted();
+		}
+		OnTutorialStageFinished.Broadcast();
+		return;
+	}
+
+	TodaySales.Reset();
+	TodayEarned = 0;
+
+	// Jump to next morning, the clock stays still until the player acts
+	if (TimeManagerRef && PhaseConfigs.Num() > 0)
+	{
+		TimeManagerRef->StartNewDayAt(PhaseConfigs[0].StartHour);
+	}
+}
+
+void AOperationManager::ConsumeActionTime(EShopTimeAction Action)
+{
+	const float* Minutes = ActionTimeCostMinutes.Find(Action);
+	if (Minutes)
+	{
+		ConsumeTimeMinutes(*Minutes);
+	}
+}
+
+void AOperationManager::ConsumeTimeMinutes(float GameMinutes)
+{
+	// Time only passes while the shop is open and before closing time
+	if (!TimeManagerRef || !bIsShopOpen || bAfterHours)
+	{
+		return;
+	}
+
+	// Guided tutorial day: time does not move on actions, it is fast-forwarded by the tutorial step
+	const UTutorialManagerSubsystem* Tutorial = GetTutorial();
+	if (Tutorial && Tutorial->IsTutorialActive())
+	{
+		return;
+	}
+
+	TimeManagerRef->ConsumeTimeMinutes(GameMinutes);
+}
+
+void AOperationManager::RecordPillSale(FName RecipeID, const FText& PillName, int32 Price)
+{
+	Price = FMath::Max(0, Price);
+
+	// Same recipe ID = same row; no ID -> match by name
+	FSoldPillRecord* Record = TodaySales.FindByPredicate([&](const FSoldPillRecord& R)
+		{
+			if (!RecipeID.IsNone())
+			{
+				return R.RecipeID == RecipeID;
+			}
+			return R.RecipeID.IsNone() && R.PillName.EqualTo(PillName);
+		});
+
+	if (!Record)
+	{
+		FSoldPillRecord NewRecord;
+		NewRecord.RecipeID = RecipeID;
+		NewRecord.PillName = PillName;
+		Record = &TodaySales.Add_GetRef(NewRecord);
+	}
+
+	Record->Quantity += 1;
+	Record->TotalEarned += Price;
+	TodayEarned += Price;
+
+	if (UProgressionSubsystem* Progression = GetProgression())
+	{
+		Progression->AddSpiritStones(Price);
+	}
+}
+
+FDayReport AOperationManager::GetDayReport() const
+{
+	FDayReport Report;
+	Report.Day = TimeManagerRef ? TimeManagerRef->GetCurrentDay() : 0;
+	Report.SoldPills = TodaySales;
+	Report.TotalEarned = TodayEarned;
+
+	for (const FSoldPillRecord& Record : TodaySales)
+	{
+		Report.TotalPillsSold += Record.Quantity;
+	}
+
+	const UProgressionSubsystem* Progression = GetProgression();
+	Report.SpiritStonesTotal = Progression ? Progression->GetSpiritStones() : 0;
+	return Report;
+}
+
 void AOperationManager::HandleTimeChanged(float NewHour)
 {
 	if (!bIsShopOpen)
 	{
 		// Ignore customer order and event when the shop is not opening, but the sun (direct light) will still go on
-		return; 
+		return;
 	}
 
 	// Closing-soon hint (only once)
@@ -191,7 +411,7 @@ void AOperationManager::HandleTimeChanged(float NewHour)
 		CurrentPhaseIndex = NewPhaseIndex;
 		CurrentPhase = PhaseConfigs[CurrentPhaseIndex].Phase;
 
-		UE_LOG(LogTemp, Warning, TEXT("[OperationManager] Phase changed -> %s, BGM = %s"),	*UEnum::GetValueAsString(CurrentPhase), *UEnum::GetValueAsString(PhaseConfigs[CurrentPhaseIndex].PhaseBGM));
+		UE_LOG(LogTemp, Warning, TEXT("[OperationManager] Phase changed -> %s, BGM = %s"), *UEnum::GetValueAsString(CurrentPhase), *UEnum::GetValueAsString(PhaseConfigs[CurrentPhaseIndex].PhaseBGM));
 
 		OnShopPhaseChanged.Broadcast(CurrentPhase);
 		PlayCurrentPhaseBGM();
@@ -211,6 +431,12 @@ void AOperationManager::HandleHourCapReached(float CappedHour)
 	bAfterHours = true;
 	UE_LOG(LogTemp, Log, TEXT("[OperationManager] Closing time reached at %.1f, waiting for the curtain"), CappedHour);
 	OnShopClosingTime.Broadcast();
+
+	// The tutorial step "time fast-forwards" completes on this
+	if (UTutorialManagerSubsystem* Tutorial = GetTutorial())
+	{
+		Tutorial->NotifyAction(TutorialAction_ClosingTime);
+	}
 }
 
 int32 AOperationManager::ResolvePhaseIndexForHour(float Hour) const
@@ -239,7 +465,7 @@ void AOperationManager::PlayCurrentPhaseBGM()
 		UE_LOG(LogTemp, Warning, TEXT("OperationManager: AudioSubsystem not found"));
 		return;
 	}
-	
+
 	const ELotehBGM BGM = GetCurrentPhaseConfig().PhaseBGM;
 	UE_LOG(LogTemp, Warning, TEXT("[OpMgr] Phase BGM = %s"), *UEnum::GetValueAsString(BGM));
 
@@ -268,30 +494,4 @@ void AOperationManager::PlayPhaseChangeSFX()
 	}
 
 	Audio->PlaySFX2D(PhaseChangeSFX);
-}
-
-void AOperationManager::UpdateClockState()
-{
-	if (!TimeManagerRef)
-	{
-		return;
-	}
-
-	bool bTutorialActive = false;
-	if (UGameInstance* GI = GetGameInstance())
-	{
-		if (UTutorialManagerSubsystem* Tutorial = GI->GetSubsystem<UTutorialManagerSubsystem>())
-		{
-			bTutorialActive = Tutorial->IsTutorialActive();
-		}
-	}
-
-	// Keep the clock stopped after closing time
-	TimeManagerRef->SetClockRunning(bIsShopOpen && !bAfterHours && !bTutorialActive);
-}
-
-void AOperationManager::HandleTutorialFinished()
-{
-	// Tutorial is over, resume the clock if the shop is already open
-	UpdateClockState();
 }

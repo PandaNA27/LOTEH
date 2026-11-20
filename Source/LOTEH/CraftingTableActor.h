@@ -28,7 +28,7 @@ public:
 protected:
 	virtual void BeginPlay() override;
 
-	UPROPERTY(VisibleAnywhere)
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Crafting Fixture", meta = (AllowPrivateAccess = "true"))
 	UStaticMeshComponent* TableMesh;
 
 	UPROPERTY(EditAnywhere, Category = "Crafting Fixture")

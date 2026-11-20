@@ -7,15 +7,16 @@
 #include "GameFramework/PlayerController.h"
 #include "Kismet/GameplayStatics.h"
 #include "Blueprint/UserWidget.h"
+#include "TimerManager.h"
 #include "PlayerCharacter.h"
 
 UDialogueSubsystem* UDialogueSubsystem::Get(const UObject* WorldContext)
 {
-	if (!GEngine) 
+	if (!GEngine)
 		return nullptr;
 
 	const UWorld* World = GEngine->GetWorldFromContextObject(WorldContext, EGetWorldErrorMode::LogAndReturnNull);
-	if (!World) 
+	if (!World)
 		return nullptr;
 
 	UGameInstance* GI = World->GetGameInstance();
@@ -52,6 +53,10 @@ bool UDialogueSubsystem::StartDialogue(UDataTable* Table, FName StartLineId, TSu
 
 	CurrentTable = Table;
 	bActive = true;
+	bWaitingForLine = false;
+
+	// Remember the widget's own visibility so we can hide / restore it during line delays
+	WidgetVisibility = Widget->GetVisibility();
 
 	Widget->AddToViewport(100);
 
@@ -96,8 +101,47 @@ void UDialogueSubsystem::ShowLine(FName LineId)
 		return;
 	}
 
+	// DelayBefore > 0: hide the box, wait, then show the line
+	UWorld* World = GetWorld();
+	if (Row->DelayBefore > 0.0f && World)
+	{
+		PendingLine = *Row; // Copy the row to avoid a dangling pointer
+		bWaitingForLine = true;
+
+		if (Widget)
+		{
+			Widget->SetVisibility(ESlateVisibility::Collapsed);
+		}
+
+		World->GetTimerManager().SetTimer(LineDelayHandle, this, &UDialogueSubsystem::HandleLineDelayFinished, Row->DelayBefore, false);
+		return;
+	}
+
+	DisplayLine(*Row);
+}
+
+void UDialogueSubsystem::HandleLineDelayFinished()
+{
+	bWaitingForLine = false;
+
+	// Dialogue may have been ended while waiting
+	if (!bActive)
+	{
+		return;
+	}
+
+	if (Widget)
+	{
+		Widget->SetVisibility(WidgetVisibility);
+	}
+
+	DisplayLine(PendingLine);
+}
+
+void UDialogueSubsystem::DisplayLine(const FDialogueLine& Row)
+{
 	// Copy the row to avoid a dangling pointer
-	CurrentLine = *Row;
+	CurrentLine = Row;
 
 	if (!CurrentLine.LineEffect.IsNone())
 	{
@@ -113,8 +157,8 @@ void UDialogueSubsystem::ShowLine(FName LineId)
 
 void UDialogueSubsystem::Advance()
 {
-	// Must pick a choice when choices exist
-	if (!bActive || CurrentLine.HasChoices())
+	// Must pick a choice when choices exist; ignore while waiting for the next line
+	if (!bActive || bWaitingForLine || CurrentLine.HasChoices())
 	{
 		return;
 	}
@@ -123,7 +167,7 @@ void UDialogueSubsystem::Advance()
 
 void UDialogueSubsystem::SelectChoice(int32 ChoiceIndex)
 {
-	if (!bActive || !CurrentLine.HasChoices())
+	if (!bActive || bWaitingForLine || !CurrentLine.HasChoices())
 	{
 		return;
 	}
@@ -152,6 +196,13 @@ void UDialogueSubsystem::EndDialogue()
 	}
 	bActive = false;
 
+	// Cancel a pending line wait
+	bWaitingForLine = false;
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(LineDelayHandle);
+	}
+
 	if (Widget)
 	{
 		Widget->RemoveFromParent();
@@ -159,6 +210,7 @@ void UDialogueSubsystem::EndDialogue()
 	}
 	CurrentTable = nullptr;
 	CurrentLine = FDialogueLine();
+	PendingLine = FDialogueLine();
 
 	if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
 	{

@@ -33,6 +33,10 @@ struct FDialogueLine : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dialogue")
 	FName LineEffect;
 
+	// Seconds to wait before this line shows, 0 = no wait. The dialogue box is hidden meanwhile
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dialogue", meta = (ClampMin = "0.0"))
+	float DelayBefore = 0.0f;
+
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Dialogue|Choice")
 	FText ChoiceAText;
 

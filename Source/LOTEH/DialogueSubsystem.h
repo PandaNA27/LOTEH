@@ -2,6 +2,7 @@
 
 #include "CoreMinimal.h"
 #include "Subsystems/GameInstanceSubsystem.h"
+#include "Components/SlateWrapperTypes.h"
 #include "LotehDialogueTypes.h"
 #include "DialogueSubsystem.generated.h"
 
@@ -39,6 +40,10 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Dialogue")
 	bool IsDialogueActive() const { return bActive; }
 
+	// Waiting for the next line (DelayBefore); Advance / SelectChoice are ignored meanwhile
+	UFUNCTION(BlueprintPure, Category = "Dialogue")
+	bool IsWaitingForLine() const { return bWaitingForLine; }
+
 	// Let UI pull the current line so it never misses the first one
 	UFUNCTION(BlueprintPure, Category = "Dialogue")
 	FDialogueLine GetCurrentLine() const { return CurrentLine; }
@@ -57,7 +62,14 @@ public:
 	FOnDialogueLineShown OnDialogueLineShown;
 
 private:
+	// Look up the line and handle the wait; the line is only shown after the wait
 	void ShowLine(FName LineId);
+
+	// Actually show a line: fire effect and event
+	void DisplayLine(const FDialogueLine& Row);
+
+	UFUNCTION()
+	void HandleLineDelayFinished();
 
 	UPROPERTY()
 	TObjectPtr<UDataTable> CurrentTable;
@@ -71,4 +83,10 @@ private:
 	FDialogueLine CurrentLine;
 	bool bActive = false;
 	bool bPrevShowMouseCursor = false;
+
+	// Line wait state
+	FDialogueLine PendingLine;
+	FTimerHandle LineDelayHandle;
+	bool bWaitingForLine = false;
+	ESlateVisibility WidgetVisibility = ESlateVisibility::SelfHitTestInvisible;
 };
