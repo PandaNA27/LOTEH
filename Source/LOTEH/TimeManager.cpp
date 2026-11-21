@@ -25,18 +25,50 @@ void ATimeManager::Tick(float DeltaTime)
 		return;
 	}
 
-	if (!bClockRunning || RealSecondsPerGameDay <= 0.0f)
+	if (!bClockRunning)
 	{
 		return;
 	}
 
-	// Every 1 seconds in real time, how many hours will the in-game time tick over
-	const float HoursPerRealSecond = 24.0f / RealSecondsPerGameDay * ClockSpeedMultiplier;
-	AdvanceTime(DeltaTime * HoursPerRealSecond);
+	// Time never drifts by itself: only play out the time that actions have queued up
+	if (PendingHours > KINDA_SMALL_NUMBER)
+	{
+		const float Step = FMath::Min(PendingHours, ActionHoursPerRealSecond * DeltaTime);
+		PendingHours -= Step;
+		AdvanceTime(Step);
+	}
+}
+
+void ATimeManager::ConsumeTimeMinutes(float GameMinutes)
+{
+	if (GameMinutes <= 0.0f)
+	{
+		return;
+	}
+
+	float Hours = GameMinutes / 60.0f;
+
+	// Never queue past the cap
+	if (HourCap >= 0.0f)
+	{
+		Hours = FMath::Min(Hours, HourCap - CurrentHour - PendingHours);
+	}
+
+	if (Hours > 0.0f)
+	{
+		PendingHours += Hours;
+	}
 }
 
 void ATimeManager::AdvanceTime(float DeltaHours)
 {
+	// Already at the cap: nothing to do
+	if (HourCap >= 0.0f && CurrentHour >= HourCap)
+	{
+		PendingHours = 0.0f;
+		return;
+	}
+
 	CurrentHour += DeltaHours;
 
 	// Reached the cap: stop right there
@@ -72,6 +104,7 @@ void ATimeManager::FastForwardToHour(float TargetHour, float RealSeconds)
 		return;
 	}
 
+	PendingHours = 0.0f; // fast-forward takes over
 	FFTargetHour = TargetHour;
 	FFHoursPerSecond = (TargetHour - CurrentHour) / FMath::Max(RealSeconds, 0.1f);
 	bFastForwarding = true;

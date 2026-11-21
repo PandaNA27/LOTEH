@@ -1,10 +1,9 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "TutorialManagerSubsystem.h"
 #include "DialogueSubsystem.h"
+#include "TimeManager.h"
 #include "Blueprint/UserWidget.h"
 #include "Engine/World.h"
+#include "Kismet/GameplayStatics.h"
 #include "TimerManager.h"
 
 void UTutorialManagerSubsystem::ConfigureTutorial(UDataTable* InStepsTable, UDataTable* InDialogueTable, TSubclassOf<UUserWidget> InWidgetClass, FName InOutroLineId)
@@ -44,9 +43,25 @@ void UTutorialManagerSubsystem::StartTutorial()
 		return;
 	}
 
+	// Clear leftovers from a previous run
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(IntroDelayHandle);
+		World->GetTimerManager().ClearTimer(StepOutroHandle);
+		World->GetTimerManager().ClearTimer(OutroDelayHandle);
+	}
+
 	CurrentStepIndex = 0;
 	bActive = true;
-	
+	bPlayingIntro = false;
+	bPlayingStepOutro = false;
+	bOutroPending = false;
+	bOutroPlaying = false;
+
+	// Lock movement / look when the tutorial starts; a step with bUnlockMovement unlocks it
+	bMovementUnlocked = false;
+	OnFreeControlChanged.Broadcast(false);
+
 	// Listen for dialogue end to know when to accept actions
 	if (UDialogueSubsystem* Dialogue = UDialogueSubsystem::Get(this))
 	{
@@ -56,28 +71,64 @@ void UTutorialManagerSubsystem::StartTutorial()
 	BeginStep();
 }
 
+void UTutorialManagerSubsystem::SetMovementUnlocked(bool bUnlocked)
+{
+	if (bMovementUnlocked == bUnlocked)
+	{
+		return;
+	}
+	bMovementUnlocked = bUnlocked;
+	OnFreeControlChanged.Broadcast(bMovementUnlocked);
+}
+
+// BeginStep -> [IntroDelay] -> IntroLine -> wait action -> [OutroDelay] -> OutroLine -> next step
 void UTutorialManagerSubsystem::BeginStep()
 {
-	if (Steps.IsValidIndex(CurrentStepIndex))
+	if (!Steps.IsValidIndex(CurrentStepIndex))
 	{
-		OnTutorialStepStarted.Broadcast(Steps[CurrentStepIndex].StepID);
+		return;
 	}
 
+	// Copy the step: listeners may do anything during the broadcasts below
+	const FTutorialStep Step = Steps[CurrentStepIndex];
+	const int32 MyIndex = CurrentStepIndex;
+
+	// Reset first so a listener calling NotifyAction early is ignored
 	CurrentProgress = 0.0f;
 	bAcceptingActions = false;
 
+	UE_LOG(LogTemp, Warning, TEXT("[Tutorial] BeginStep %d : %s"), CurrentStepIndex, *Step.StepID.ToString());
+	OnTutorialStepStarted.Broadcast(Step.StepID);
+
+	if (Step.bUnlockMovement)
+	{
+		SetMovementUnlocked(true);
+	}
+
+	if (!Step.StartEffectID.IsNone())
+	{
+		OnTutorialStepEffect.Broadcast(Step.StartEffectID);
+	}
+
+	// A listener already moved on, stop here
+	if (!bActive || CurrentStepIndex != MyIndex)
+	{
+		return;
+	}
+
 	// If no intro dialogue: wait for the action right away
-	if (!Steps.IsValidIndex(CurrentStepIndex) || Steps[CurrentStepIndex].IntroLineId.IsNone())
+	if (Step.IntroLineId.IsNone())
 	{
 		bPlayingIntro = false;
 		BeginWaitingForAction();
 		return;
 	}
 
-	// Wait briefly so a menu that just closed can finish resetting the input mode
-	if (UWorld* World = GetWorld())
+	// Wait IntroDelay (e.g. so a menu that just closed can reset the input mode), then play the intro
+	UWorld* World = GetWorld();
+	if (Step.IntroDelay > 0.0f && World)
 	{
-		World->GetTimerManager().SetTimer(IntroDelayHandle, this, &UTutorialManagerSubsystem::PlayStepIntro, IntroDelay, false);
+		World->GetTimerManager().SetTimer(IntroDelayHandle, this, &UTutorialManagerSubsystem::PlayStepIntro, Step.IntroDelay, false);
 	}
 	else
 	{
@@ -103,18 +154,61 @@ void UTutorialManagerSubsystem::PlayStepIntro()
 
 void UTutorialManagerSubsystem::BeginWaitingForAction()
 {
-	bAcceptingActions = true;
-
-	if (Steps.IsValidIndex(CurrentStepIndex))
+	if (!bActive || !Steps.IsValidIndex(CurrentStepIndex))
 	{
-		OnTutorialStepReady.Broadcast(Steps[CurrentStepIndex].StepID);
+		return;
 	}
 
-	OnTutorialStepChanged.Broadcast(GetCurrentStepText()); //HUD hint shows only now
+	const FTutorialStep Step = Steps[CurrentStepIndex];
+	const int32 MyIndex = CurrentStepIndex;
+
+	bAcceptingActions = true;
+
+	OnTutorialStepReady.Broadcast(Step.StepID);
+	OnTutorialStepChanged.Broadcast(Step.StepText); //HUD hint shows only now
+
+	// A listener already completed this step
+	if (!bActive || CurrentStepIndex != MyIndex)
+	{
+		return;
+	}
+
+	// Time fast-forward (only tutorial steps trigger it, up to closing time)
+	if (Step.FastForwardToHour >= 0.0f)
+	{
+		if (UWorld* World = GetWorld())
+		{
+			if (ATimeManager* TM = Cast<ATimeManager>(UGameplayStatics::GetActorOfClass(World, ATimeManager::StaticClass())))
+			{
+				TM->FastForwardToHour(Step.FastForwardToHour, FMath::Max(Step.FastForwardRealSeconds, 0.5f));
+			}
+		}
+	}
+
+	// No required action: this step only plays dialogue, move on
+	if (Step.RequiredActionID.IsNone())
+	{
+		AdvanceStep();
+	}
 }
 
 void UTutorialManagerSubsystem::HandleDialogueEnded()
 {
+	// Tutorial outro dialogue ended
+	if (bOutroPlaying)
+	{
+		FinishOutro();
+		return;
+	}
+
+	// A step's OutroLine ended: now the next step may begin
+	if (bPlayingStepOutro)
+	{
+		bPlayingStepOutro = false;
+		GoToNextStep();
+		return;
+	}
+
 	// Only react to the end of a step intro dialogue
 	if (!bPlayingIntro)
 	{
@@ -138,6 +232,8 @@ bool UTutorialManagerSubsystem::PlayDialogue(FName LineId)
 
 void UTutorialManagerSubsystem::NotifyAction(FName ActionID)
 {
+	UE_LOG(LogTemp, Warning, TEXT("[Tutorial] NotifyAction %s | bActive=%d Accepting=%d"), *ActionID.ToString(), bActive, bAcceptingActions);
+
 	// Ignore any action received during dialogue
 	if (!bActive || !bAcceptingActions || !Steps.IsValidIndex(CurrentStepIndex))
 		return;
@@ -156,7 +252,8 @@ void UTutorialManagerSubsystem::NotifyActionProgress(FName ActionID, float Amoun
 	if (Steps[CurrentStepIndex].RequiredActionID != ActionID)
 		return;
 
-	CurrentProgress += Amount;
+	// Negative amount is allowed (e.g. un-select an ingredient)
+	CurrentProgress = FMath::Max(0.0f, CurrentProgress + Amount);
 
 	if (CurrentProgress >= Steps[CurrentStepIndex].RequiredAmount)
 	{
@@ -164,7 +261,70 @@ void UTutorialManagerSubsystem::NotifyActionProgress(FName ActionID, float Amoun
 	}
 }
 
+// Action done: hide the hint, wait OutroDelay, play OutroLine, only then go to the next step
 void UTutorialManagerSubsystem::AdvanceStep()
+{
+	// Stop accepting right away so one action cannot complete two steps
+	bAcceptingActions = false;
+
+	// Hide the HUD hint while the outro / delay is running
+	OnTutorialStepChanged.Broadcast(FText::GetEmpty());
+
+	if (!Steps.IsValidIndex(CurrentStepIndex))
+	{
+		GoToNextStep();
+		return;
+	}
+
+	const FTutorialStep Step = Steps[CurrentStepIndex];
+	const int32 MyIndex = CurrentStepIndex;
+
+	if (!Step.CompleteEffectID.IsNone())
+	{
+		OnTutorialStepEffect.Broadcast(Step.CompleteEffectID);
+	}
+
+	// A listener moved the tutorial on already
+	if (!bActive || CurrentStepIndex != MyIndex)
+	{
+		return;
+	}
+
+	// Nothing to wait for or play: next step now
+	if (Step.OutroLineId.IsNone() && Step.OutroDelay <= 0.0f)
+	{
+		GoToNextStep();
+		return;
+	}
+
+	UWorld* World = GetWorld();
+	if (Step.OutroDelay > 0.0f && World)
+	{
+		World->GetTimerManager().SetTimer(StepOutroHandle, this, &UTutorialManagerSubsystem::PlayStepOutro, Step.OutroDelay, false);
+	}
+	else
+	{
+		PlayStepOutro();
+	}
+}
+
+void UTutorialManagerSubsystem::PlayStepOutro()
+{
+	if (!bActive || !Steps.IsValidIndex(CurrentStepIndex))
+	{
+		return;
+	}
+
+	// No OutroLine (delay only) or it could not start: move on
+	bPlayingStepOutro = true;
+	if (!PlayDialogue(Steps[CurrentStepIndex].OutroLineId))
+	{
+		bPlayingStepOutro = false;
+		GoToNextStep();
+	}
+}
+
+void UTutorialManagerSubsystem::GoToNextStep()
 {
 	CurrentStepIndex++;
 
@@ -176,7 +336,8 @@ void UTutorialManagerSubsystem::AdvanceStep()
 	{
 		bActive = false;
 		bAcceptingActions = false;
-		OnTutorialFinished.Broadcast();		
+		bOutroPending = true; // Others wait for the outro through this flag
+		OnTutorialFinished.Broadcast();
 
 		// The outro is delayed as well
 		if (UWorld* World = GetWorld())
@@ -197,5 +358,17 @@ FText UTutorialManagerSubsystem::GetCurrentStepText() const
 
 void UTutorialManagerSubsystem::PlayOutro()
 {
-	PlayDialogue(OutroLine); // Congratulation dialogue after the tutorial
+	// No outro configured, or it could not start: finish right away
+	bOutroPlaying = true;
+	if (!PlayDialogue(OutroLine)) // Closing dialogue after the whole tutorial
+	{
+		FinishOutro();
+	}
+}
+
+void UTutorialManagerSubsystem::FinishOutro()
+{
+	bOutroPlaying = false;
+	bOutroPending = false;
+	OnTutorialOutroFinished.Broadcast();
 }

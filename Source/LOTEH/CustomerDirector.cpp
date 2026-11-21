@@ -1,5 +1,6 @@
 #include "CustomerDirector.h"
 #include "CustomerOrderSubsystem.h"
+#include "TutorialManagerSubsystem.h"
 #include "DialogueSubsystem.h"
 #include "OperationManager.h"
 #include "TimeManager.h"
@@ -52,22 +53,6 @@ void ACustomerDirector::BeginPlay()
 
 	TimeManagerRef->OnTimeChanged.AddUniqueDynamic(this, &ACustomerDirector::HandleTimeChanged);
 	TimeManagerRef->OnNewDayStarted.AddUniqueDynamic(this, &ACustomerDirector::HandleNewDayStarted);
-
-	// Tutorial is day 0, the real game starts at day 1
-	bTutorialStage = !OrderSubsystem->IsTutorialCompleted();
-	if (bTutorialStage)
-	{
-		TimeManagerRef->SetCurrentDay(0);
-		if (OperationManagerRef->PhaseConfigs.Num() > 0)
-		{
-			TimeManagerRef->SetTimeOfDay(OperationManagerRef->PhaseConfigs[0].StartHour);
-		}
-		TimeManagerRef->SetClockSpeedMultiplier(TutorialClockSpeedMultiplier);
-	}
-	else
-	{
-		TimeManagerRef->SetClockSpeedMultiplier(1.0f);
-	}
 }
 
 void ACustomerDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -106,19 +91,6 @@ UTexture2D* ACustomerDirector::GetCurrentCustomerImage() const
 	return nullptr;
 }
 
-// Read from the GameInstance subsystem directly, so it does not depend on BeginPlay order
-bool ACustomerDirector::IsTutorialStage() const
-{
-	if (const UGameInstance* GI = GetGameInstance())
-	{
-		if (const UCustomerOrderSubsystem* Sub = GI->GetSubsystem<UCustomerOrderSubsystem>())
-		{
-			return !Sub->IsTutorialCompleted();
-		}
-	}
-	return bTutorialStage;
-}
-
 FText ACustomerDirector::GetCurrentCustomerName() const
 {
 	FCustomerOrderDef Def;
@@ -134,7 +106,7 @@ FText ACustomerDirector::GetCurrentCustomerName() const
 // =====================================================================
 void ACustomerDirector::HandleShopOpened()
 {
-	if (bTutorialStage || !OrderSubsystem)
+	if (IsTutorialRunning() || !OrderSubsystem)
 	{
 		return; // The tutorial is driven by TutorialManager
 	}
@@ -147,7 +119,7 @@ void ACustomerDirector::HandleShopOpened()
 
 void ACustomerDirector::HandlePhaseChanged(EShopPhase NewPhase)
 {
-	if (bTutorialStage)
+	if (IsTutorialRunning())
 	{
 		return;
 	}
@@ -158,7 +130,7 @@ void ACustomerDirector::HandlePhaseChanged(EShopPhase NewPhase)
 
 void ACustomerDirector::HandleClosingTime()
 {
-	if (bTutorialStage)
+	if (IsTutorialRunning())
 	{
 		return;
 	}
@@ -216,7 +188,7 @@ void ACustomerDirector::HandleFailureLimitReached()
 
 void ACustomerDirector::HandleTimeChanged(float NewHour)
 {
-	if (bTutorialStage || bHasVisit)
+	if (IsTutorialRunning() || bHasVisit)
 	{
 		return;
 	}
@@ -303,7 +275,7 @@ void ACustomerDirector::EnqueueVisit(const FCustomerVisit& Visit)
 
 void ACustomerDirector::TryStartNextVisit()
 {
-	if (bGameOver || bTutorialStage || bHasVisit || !OrderSubsystem || !OperationManagerRef || !TimeManagerRef)
+	if (bGameOver || IsTutorialRunning() || bHasVisit || !OrderSubsystem || !OperationManagerRef || !TimeManagerRef)
 	{
 		return;
 	}
@@ -504,6 +476,8 @@ void ACustomerDirector::HandleDialogueResolved(FName DefId, bool bAccepted, int3
 		return;
 	}
 
+	OnOrderDialogueFinished(bAccepted, OrderId);
+
 	// Player declined: the customer leaves on their own
 	if (!bAccepted)
 	{
@@ -671,53 +645,14 @@ void ACustomerDirector::FinishRefuse()
 // =====================================================================
 // Tutorial wrap-up
 // =====================================================================
-// Flow:
-// 1.steps done, outro dialogue ends (Blueprint knows, it plays the leave animation itself)
-// 2.Blueprint calls NotifyTutorialCustomerLeft when the customer has left
-// 3.time fast-forwards to closing
-// 4.auto close (curtain)
-// 5.day 1 at 6:00
-// 6.tell Blueprint to refresh the level
-void ACustomerDirector::NotifyTutorialCustomerLeft()
+bool ACustomerDirector::IsTutorialRunning() const
 {
-	if (!bTutorialStage || bTutorialWrapUp || !TimeManagerRef || !OperationManagerRef)
-	{
-		return;
-	}
-	bTutorialWrapUp = true;
-
-	// Smoothly fast-forward to closing time (not a jump)
-	TimeManagerRef->OnFastForwardFinished.AddUniqueDynamic(this, &ACustomerDirector::HandleFastForwardFinished);
-	TimeManagerRef->FastForwardToHour(OperationManagerRef->DayEndHour, TutorialFastForwardSeconds);
+	const UGameInstance* GI = GetGameInstance();
+	const UTutorialManagerSubsystem* Tutorial = GI ? GI->GetSubsystem<UTutorialManagerSubsystem>() : nullptr;
+	return Tutorial && Tutorial->IsTutorialActive();
 }
 
-void ACustomerDirector::HandleFastForwardFinished()
+bool ACustomerDirector::IsTutorialStage() const
 {
-	if (!bTutorialStage || !bTutorialWrapUp)
-	{
-		return;
-	}
-
-	TimeManagerRef->OnFastForwardFinished.RemoveDynamic(this, &ACustomerDirector::HandleFastForwardFinished);
-
-	// The tutorial closes the shop directly, no night choice
-	OperationManagerRef->ForceCloseShop(false);
-
-	GetWorldTimerManager().SetTimer(TutorialEndHandle, this, &ACustomerDirector::FinishTutorialStage, FMath::Max(0.1f, TutorialEndDelaySeconds), false);
-}
-
-void ACustomerDirector::FinishTutorialStage()
-{
-	bTutorialStage = false;
-	bTutorialWrapUp = false;
-
-	OrderSubsystem->MarkTutorialCompleted();
-	TimeManagerRef->SetClockSpeedMultiplier(1.0f);
-
-	// Day 0 -> day 1 at 6:00, clock stopped until the player opens the shop again
-	const float OpenHour = OperationManagerRef->PhaseConfigs.Num() > 0 ? OperationManagerRef->PhaseConfigs[0].StartHour : 6.0f;
-	TimeManagerRef->StartNewDayAt(OpenHour);
-
-	// Blueprint refreshes the level here (the completed flag persists)
-	OnTutorialStageFinished.Broadcast();
+	return IsTutorialRunning();
 }

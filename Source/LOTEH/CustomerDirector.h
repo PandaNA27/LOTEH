@@ -12,10 +12,6 @@ class AOperationManager;
 class ATimeManager;
 class UCustomerOrderSubsystem;
 
-// Tutorial stage finished (fast-forwarded, closed, day 1 ready).
-// Blueprint refreshes the level here
-DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTutorialStageFinished);
-
 // Customer director: placed in the level, decides who comes when, and wraps up the tutorial
 UCLASS(Blueprintable)
 class LOTEH_API ACustomerDirector : public AActor
@@ -71,22 +67,6 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Customer|Pacing", meta = (ClampMin = "0.0"))
 	float AfterHoursNextVisitDelay = 1.5f;
 
-	// ---------- Tutorial ----------
-	// Tutorial clock speed (<1 = slower)
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Customer|Tutorial", meta = (ClampMin = "0.0"))
-	float TutorialClockSpeedMultiplier = 0.15f;
-
-	// Real seconds to fast-forward to closing time after the tutorial
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Customer|Tutorial", meta = (ClampMin = "0.5"))
-	float TutorialFastForwardSeconds = 6.0f;
-
-	// Delay after closing (curtain) before day 1 starts
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Customer|Tutorial", meta = (ClampMin = "0.0"))
-	float TutorialEndDelaySeconds = 2.0f;
-
-	UPROPERTY(BlueprintAssignable, Category = "Customer|Events")
-	FOnTutorialStageFinished OnTutorialStageFinished;
-
 	// ---------- Called from Blueprint ----------
 	// Call when the customer has reached the counter (walk-in done)
 	// The dialogue starts after this
@@ -96,11 +76,6 @@ public:
 	// Call when the leaving animation is done
 	UFUNCTION(BlueprintCallable, Category = "Customer")
 	void NotifyCustomerLeft();
-
-	// Blueprint plays the tutorial customer leave animation itself, then calls this when done
-	// C++ then fast-forwards to closing, closes the shop, and starts day 1
-	UFUNCTION(BlueprintCallable, Category = "Customer|Tutorial")
-	void NotifyTutorialCustomerLeft();
 
 	// Player tells the waiting customer "no materials, no deal" (counts as a failure)
 	UFUNCTION(BlueprintCallable, Category = "Customer")
@@ -137,6 +112,10 @@ protected:
 	// Paper crane cutscene (the order is already in the journal)
 	UFUNCTION(BlueprintImplementableEvent, Category = "Customer")
 	void OnPaperCraneArrived(const FCustomerOrder& Order);
+
+	// Order dialogue is over (accepted or not), Blueprint blends the camera back to the player
+	UFUNCTION(BlueprintImplementableEvent, Category = "Customer")
+	void OnOrderDialogueFinished(bool bAccepted, int32 OrderId);
 
 private:
 	enum class EVisitState : uint8
@@ -180,9 +159,6 @@ private:
 	UFUNCTION()
 	void HandleRefuseDialogueEnded();
 
-	UFUNCTION()
-	void HandleFastForwardFinished();
-
 	// Scheduling
 	void RefreshQueue();
 	void EnqueueVisit(const FCustomerVisit& Visit);
@@ -198,9 +174,6 @@ private:
 	void BeginLeaving(ECustomerLeaveReason Reason);
 	void FinishRefuse();
 
-	// Tutorial wrap-up
-	void FinishTutorialStage();
-
 	UPROPERTY()
 	TObjectPtr<UCustomerOrderSubsystem> OrderSubsystem;
 
@@ -213,8 +186,7 @@ private:
 	float NextFillerAbsHour = 0.0f;
 	int32 FillerCountToday = 0;
 
-	bool bTutorialStage = false;
-	bool bTutorialWrapUp = false;
+	bool IsTutorialRunning() const;
 	bool bRefusing = false;
 	bool bGameOver = false;
 

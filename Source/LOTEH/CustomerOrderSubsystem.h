@@ -29,14 +29,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Customer Order")
 	void InitOrderSystem(UDataTable* InOrderDefTable, int32 InMaxFailures = 5, int32 InMaxDeferredPerDay = 2);
 
-	// ---------- Stage ----------
-	// Tutorial (day 0) done, survives level reload
-	UFUNCTION(BlueprintPure, Category = "Customer Order|Stage")
-	bool IsTutorialCompleted() const { return bTutorialCompleted; }
-
-	UFUNCTION(BlueprintCallable, Category = "Customer Order|Stage")
-	void MarkTutorialCompleted() { bTutorialCompleted = true; }
-
 	// ---------- Create orders ----------
 	// Play the order dialogue, accept or decline by dialogue effect
 	UFUNCTION(BlueprintCallable, Category = "Customer Order")
@@ -176,7 +168,6 @@ private:
 	int32 FailureCount = 0;
 	int32 MaxFailures = 5;
 	bool bFailureLimitReached = false;
-	bool bTutorialCompleted = false;
 
 	int32 DayIncome = 0;
 };

@@ -22,7 +22,7 @@ protected:
 	virtual void BeginPlay() override;
 
 private:
-	UPROPERTY(VisibleAnywhere)
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Grinder", meta = (AllowPrivateAccess = "true"))
 	UStaticMeshComponent* Body;
 
 	UPROPERTY(VisibleAnywhere)

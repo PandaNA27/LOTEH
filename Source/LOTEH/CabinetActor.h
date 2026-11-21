@@ -55,7 +55,7 @@ private:
 	UFUNCTION()
 	void HandleSecretDrawerTriggered(ADrawerActor* TriggeredDrawer);
 
-	UPROPERTY(VisibleAnywhere, Category = "Cabinet")
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Cabinet", meta = (AllowPrivateAccess = "true"))
 	UStaticMeshComponent* CabinetMesh;
 
 	UPROPERTY(EditAnywhere, Category = "Cabinet")

@@ -6,21 +6,14 @@
 // Sets default values for this component's properties
 UPlayerInventoryComponent::UPlayerInventoryComponent()
 {
-	// Set this component to be initialized when the game starts, and to be ticked every frame.  You can turn these features
-	// off to improve performance if you don't need them.
 	PrimaryComponentTick.bCanEverTick = true;
-
-	// ...
 }
 
 
 // Called when the game starts
 void UPlayerInventoryComponent::BeginPlay()
 {
-	Super::BeginPlay();
-
-	// ...
-	
+	Super::BeginPlay();	
 }
 
 
@@ -28,10 +21,32 @@ void UPlayerInventoryComponent::BeginPlay()
 void UPlayerInventoryComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-
-	// ...
 }
 
+bool UPlayerInventoryComponent::CanAddItem(FName ItemID, int32 Amount) const
+{
+	if (ItemID.IsNone() || Amount <= 0)
+	{
+		return false;
+	}
+
+	// First fill the existing stacks
+	int32 Remaining = Amount;
+	for (const FStorageSlot& Slot : InventorySlots)
+	{
+		if (Slot.ItemID == ItemID && Slot.Quantity < Slot.MaxStack)
+		{
+			Remaining -= (Slot.MaxStack - Slot.Quantity);
+			if (Remaining <= 0)
+			{
+				return true;
+			}
+		}
+	}
+
+	// The rest needs one free slot (AddItem puts the rest into a single new slot)
+	return InventorySlots.Num() < MaxSlots;
+}
 
 bool UPlayerInventoryComponent::AddItem(FName ItemID, int32 Amount)
 {

@@ -28,7 +28,7 @@ public:
 protected:
 	virtual void BeginPlay() override;
 
-	UPROPERTY(VisibleAnywhere)
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Crafting Fixture", meta = (AllowPrivateAccess = "true"))
 	UStaticMeshComponent* TableMesh;
 
 	UPROPERTY(EditAnywhere, Category = "Crafting Fixture")
@@ -44,6 +44,20 @@ protected:
 	ACraftingFixtureActor* CurrentFixture = nullptr;
 
 	bool bSessionActive = false;
+
+	UPROPERTY(EditAnywhere, Category = "Crafting Fixture")
+	float MoldingCameraDelay = 1.4f;
+
+	FTimerHandle CameraDelayHandle;
+
+	UPROPERTY()
+	ACraftingFixtureActor* PendingPreviousFixture = nullptr;
+
+	UPROPERTY()
+	ACraftingFixtureActor* PendingNewFixture = nullptr;
+
+	UFUNCTION()
+	void FireCameraTransition();
 
 	UFUNCTION()
 	void HandleTablePhaseCompleted();

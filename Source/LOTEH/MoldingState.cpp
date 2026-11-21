@@ -30,7 +30,7 @@ void UMoldingState::CloseLid()
 
 void UMoldingState::UpdateInteraction(const FVector2D& DragDelta)
 {
-	if (bFinished || CurrentPhase != EMoldingPhase::MoldDough)
+	/*if (bFinished || CurrentPhase != EMoldingPhase::MoldDough)
 		return;
 
 	MoldingProgress += FMath::Abs(DragDelta.Y);
@@ -52,7 +52,7 @@ void UMoldingState::UpdateInteraction(const FVector2D& DragDelta)
 		{
 			FinishState();
 		}
-	}
+	}*/
 }
 
 ECraftingStage UMoldingState::GetStage() const
@@ -78,5 +78,32 @@ void UMoldingState::ExitState()
 	if (CraftingOwner && CraftingOwner->GetWorld())
 	{
 		CraftingOwner->GetWorld()->GetTimerManager().ClearTimer(FinishDelayHandle);
+	}
+}
+
+void UMoldingState::AddRollProgress(float Amount)
+{
+	if (bFinished || CurrentPhase != EMoldingPhase::MoldDough || Amount <= 0.f)
+		return;
+
+	MoldingProgress += Amount;
+
+	const float Required = (CraftingOwner && CraftingOwner->GetTuningData()) ? CraftingOwner->GetTuningData()->MoldingRequiredProgress : 100.f;
+
+	if (MoldingProgress >= Required)
+	{
+		CurrentPhase = EMoldingPhase::Completed;
+		OnMoldingRolled.Broadcast();
+
+		const float Delay = (CraftingOwner && CraftingOwner->GetTuningData()) ? CraftingOwner->GetTuningData()->MoldingFinishDelay : 3.f;
+		UWorld* World = CraftingOwner ? CraftingOwner->GetWorld() : nullptr;
+		if (World && Delay > 0.f)
+		{
+			World->GetTimerManager().SetTimer(FinishDelayHandle, this, &UMoldingState::AfterRollDelay, Delay, false);
+		}
+		else
+		{
+			FinishState();
+		}
 	}
 }

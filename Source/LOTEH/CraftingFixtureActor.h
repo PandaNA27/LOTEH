@@ -25,7 +25,7 @@ protected:
 	UPROPERTY(EditAnywhere, Category = "Crafting Fixture")
 	ECraftingStage AssociatedStage = ECraftingStage::None;
 
-	UPROPERTY(VisibleAnywhere)
+	UPROPERTY(VisibleAnywhere, BlueprintReadOnly, Category = "Crafting Fixture", meta = (AllowPrivateAccess = "true"))
 	UStaticMeshComponent* FixtureMesh;
 
 	UPROPERTY(VisibleAnywhere, Category = "Crafting Fixture")
