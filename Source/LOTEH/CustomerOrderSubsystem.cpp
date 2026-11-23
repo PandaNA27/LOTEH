@@ -205,6 +205,7 @@ int32 UCustomerOrderSubsystem::AcceptOrder(FName DefId)
 	Order.Source = Def->Source;
 	Order.RequiredRecipe = Def->RequiredRecipe;
 	Order.RequiredRecipeID = Def->RequiredRecipe ? Def->RequiredRecipe->RecipeID : NAME_None;
+	Order.RequiredRecipeName = Def->RequiredRecipe ? Def->RequiredRecipe->BasePillName : FText::GetEmpty();
 	Order.CustomerImage = Def->CustomerImage;
 
 	const int32 Today = TM->GetCurrentDay();
