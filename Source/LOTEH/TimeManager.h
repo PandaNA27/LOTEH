@@ -26,13 +26,8 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Time of a Day")
 	TObjectPtr<class ADirectionalLight> SunLight;
 
-	// [No longer used] time no longer runs by itself, it only moves on player actions / fast-forward
-	//UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Time Of a Day", meta = (ClampMin = "1.0"))
-	//float RealSecondsPerGameDay = 600.0f; //10 mins a day
-
-	// How fast action time is played out smoothly (game hours per real second)
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Time Of a Day", meta = (ClampMin = "0.1"))
-	float ActionHoursPerRealSecond = 1.0f;
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Time Of a Day", meta = (ClampMin = "1.0"))
+	float RealSecondsPerGameDay = 600.0f; //10 mins a day
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Time Of a Day", meta = (ClampMin = "0.0", ClampMax = "24.0"))
 	float CurrentHour = 6.0f; //in game
@@ -91,7 +86,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Time Of a Day")
 	void SetCurrentDay(int32 NewDay) { CurrentDay = NewDay; }
 
-	// [No longer used] Speed multiplier, 1 = normal, <1 slows time (tutorial)
+	// Speed multiplier, 1 = normal, <1 slows time (tutorial)
 	UFUNCTION(BlueprintCallable, Category = "Time Of a Day")
 	void SetClockSpeedMultiplier(float NewMultiplier) { ClockSpeedMultiplier = FMath::Max(0.0f, NewMultiplier); }
 	
@@ -103,10 +98,6 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Time Of a Day")
 	void ClearHourCap() { HourCap = -1.0f; }
 
-	// Player did an action: smoothly advance N game minutes (clamped by HourCap)
-	UFUNCTION(BlueprintCallable, Category = "Time Of a Day")
-	void ConsumeTimeMinutes(float GameMinutes);
-
 	// Smoothly fast-forward to TargetHour (same day) within RealSeconds, then fire OnFastForwardFinished
 	UFUNCTION(BlueprintCallable, Category = "Time Of a Day")
 	void FastForwardToHour(float TargetHour, float RealSeconds);
@@ -114,9 +105,9 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Time Of a Day")
 	bool IsFastForwarding() const { return bFastForwarding; }
 
-	// Whether time is still moving (fast-forward or action time not finished yet)
+	// Whether fast-forward is running
 	UFUNCTION(BlueprintPure, Category = "Time Of a Day")
-	bool IsAdvancingTime() const { return bFastForwarding || PendingHours > KINDA_SMALL_NUMBER; }
+	bool IsAdvancingTime() const { return bFastForwarding; }
 
 private:
 	void UpdateSunRotation();
@@ -127,9 +118,6 @@ private:
 	bool bClockRunning = true;
 	float ClockSpeedMultiplier = 1.0f;
 	float HourCap = -1.0f; // negative = no cap
-
-	// Action time still to be played out (game hours)
-	float PendingHours = 0.0f;
 
 	bool bFastForwarding = false;
 	float FFTargetHour = 0.0f;

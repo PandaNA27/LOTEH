@@ -24,13 +24,13 @@ AOperationManager::AOperationManager()
 	PhaseConfigs.Add(FShopPhaseConfig{ EShopPhase::Noon, 10.0f, ELotehBGM::ShopNoon, 1.5f });
 	PhaseConfigs.Add(FShopPhaseConfig{ EShopPhase::Afternoon, 14.0f, ELotehBGM::ShopAfternoon, 1.0f });
 
-	// Default game minutes per action, tweak in Blueprint Class Defaults
-	ActionTimeCostMinutes.Add(EShopTimeAction::TakeIngredients, 15.0f);
-	ActionTimeCostMinutes.Add(EShopTimeAction::GrindStage, 10.0f);
-	ActionTimeCostMinutes.Add(EShopTimeAction::MixStage, 10.0f);
-	ActionTimeCostMinutes.Add(EShopTimeAction::MoldStage, 10.0f);
-	ActionTimeCostMinutes.Add(EShopTimeAction::FurnaceStage, 30.0f);
-	ActionTimeCostMinutes.Add(EShopTimeAction::ServeCustomer, 5.0f);
+	//// Default game minutes per action, tweak in Blueprint Class Defaults
+	//ActionTimeCostMinutes.Add(EShopTimeAction::TakeIngredients, 15.0f);
+	//ActionTimeCostMinutes.Add(EShopTimeAction::GrindStage, 10.0f);
+	//ActionTimeCostMinutes.Add(EShopTimeAction::MixStage, 10.0f);
+	//ActionTimeCostMinutes.Add(EShopTimeAction::MoldStage, 10.0f);
+	//ActionTimeCostMinutes.Add(EShopTimeAction::FurnaceStage, 30.0f);
+	//ActionTimeCostMinutes.Add(EShopTimeAction::ServeCustomer, 5.0f);
 }
 
 AOperationManager* AOperationManager::Get(const UObject* WorldContextObject)
@@ -74,6 +74,8 @@ void AOperationManager::BeginPlay()
 	{
 		TimeManagerRef->OnTimeChanged.AddDynamic(this, &AOperationManager::HandleTimeChanged);
 		TimeManagerRef->OnHourCapReached.AddDynamic(this, &AOperationManager::HandleHourCapReached);
+		// Clock stays still until the shop opens
+		TimeManagerRef->SetClockRunning(false);
 
 		// Tutorial map starts at day 0
 		// The real map keeps the default day 1
@@ -115,6 +117,8 @@ void AOperationManager::OpenShop()
 
 	// Time stops when it reaches closing time
 	TimeManagerRef->SetHourCap(DayEndHour);
+	// Clock starts when the shop opens
+	TimeManagerRef->SetClockRunning(true);
 
 	CurrentPhaseIndex = ResolvePhaseIndexForHour(TimeManagerRef->GetCurrentHour());
 	CurrentPhase = PhaseConfigs[CurrentPhaseIndex].Phase;
@@ -189,6 +193,8 @@ void AOperationManager::ForceCloseShop(bool bBroadcastDayEnded)
 	if (TimeManagerRef)
 	{
 		TimeManagerRef->ClearHourCap();
+		// Clock stops after closing
+		TimeManagerRef->SetClockRunning(false);
 	}
 
 	if (UAudioSubsystem* Audio = UAudioSubsystem::Get(this))
@@ -314,32 +320,32 @@ void AOperationManager::StartNextDay()
 	}
 }
 
-void AOperationManager::ConsumeActionTime(EShopTimeAction Action)
-{
-	const float* Minutes = ActionTimeCostMinutes.Find(Action);
-	if (Minutes)
-	{
-		ConsumeTimeMinutes(*Minutes);
-	}
-}
-
-void AOperationManager::ConsumeTimeMinutes(float GameMinutes)
-{
-	// Time only passes while the shop is open and before closing time
-	if (!TimeManagerRef || !bIsShopOpen || bAfterHours)
-	{
-		return;
-	}
-
-	// Guided tutorial day: time does not move on actions, it is fast-forwarded by the tutorial step
-	const UTutorialManagerSubsystem* Tutorial = GetTutorial();
-	if (Tutorial && Tutorial->IsTutorialActive())
-	{
-		return;
-	}
-
-	TimeManagerRef->ConsumeTimeMinutes(GameMinutes);
-}
+//void AOperationManager::ConsumeActionTime(EShopTimeAction Action)
+//{
+//	const float* Minutes = ActionTimeCostMinutes.Find(Action);
+//	if (Minutes)
+//	{
+//		ConsumeTimeMinutes(*Minutes);
+//	}
+//}
+//
+//void AOperationManager::ConsumeTimeMinutes(float GameMinutes)
+//{
+//	// Time only passes while the shop is open and before closing time
+//	if (!TimeManagerRef || !bIsShopOpen || bAfterHours)
+//	{
+//		return;
+//	}
+//
+//	// Guided tutorial day: time does not move on actions, it is fast-forwarded by the tutorial step
+//	const UTutorialManagerSubsystem* Tutorial = GetTutorial();
+//	if (Tutorial && Tutorial->IsTutorialActive())
+//	{
+//		return;
+//	}
+//
+//	TimeManagerRef->ConsumeTimeMinutes(GameMinutes);
+//}
 
 void AOperationManager::RecordPillSale(FName RecipeID, const FText& PillName, int32 Price)
 {

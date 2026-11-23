@@ -27,17 +27,17 @@ enum class EShopCloseBlockReason : uint8
 
 };
 
-// Real actions that cost game time. Walking and dialogue are NOT here
-UENUM(BlueprintType)
-enum class EShopTimeAction : uint8
-{
-	TakeIngredients UMETA(DisplayName = "TakeIngredients"), // Confirm ingredients from cabinet
-	GrindStage      UMETA(DisplayName = "GrindStage"),
-	MixStage        UMETA(DisplayName = "MixStage"),
-	MoldStage       UMETA(DisplayName = "MoldStage"),
-	FurnaceStage    UMETA(DisplayName = "FurnaceStage"),
-	ServeCustomer   UMETA(DisplayName = "ServeCustomer") // Hand the pill to the customer
-};
+//// Real actions that cost game time. Walking and dialogue are NOT here
+//UENUM(BlueprintType)
+//enum class EShopTimeAction : uint8
+//{
+//	TakeIngredients UMETA(DisplayName = "TakeIngredients"), // Confirm ingredients from cabinet
+//	GrindStage      UMETA(DisplayName = "GrindStage"),
+//	MixStage        UMETA(DisplayName = "MixStage"),
+//	MoldStage       UMETA(DisplayName = "MoldStage"),
+//	FurnaceStage    UMETA(DisplayName = "FurnaceStage"),
+//	ServeCustomer   UMETA(DisplayName = "ServeCustomer") // Hand the pill to the customer
+//};
 
 USTRUCT(BlueprintType)
 struct FShopPhaseConfig
@@ -158,10 +158,10 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop Operation|Tutorial")
 	int32 TutorialLastDay = 2;
 
-	// ---------- Time cost of actions ----------
-	// Game minutes per action. Only counts while shop is open
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop Operation|Time")
-	TMap<EShopTimeAction, float> ActionTimeCostMinutes;
+	//// ---------- Time cost of actions ----------
+	//// Game minutes per action. Only counts while shop is open
+	//UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop Operation|Time")
+	//TMap<EShopTimeAction, float> ActionTimeCostMinutes;
 
 	// ---------- Cultivation reward ----------
 	// Key = day number, Value = recipe ID given if the player chooses cultivate that day
@@ -268,15 +268,15 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Shop Operation")
 	int32 GetPendingCustomerCount() const { return PendingCustomerCount; }
 
-	// ---------- Action time ----------
-	// Call when the player does a time-costing action
-	// The cost comes from ActionTimeCostMinutes
-	UFUNCTION(BlueprintCallable, Category = "Shop Operation|Time")
-	void ConsumeActionTime(EShopTimeAction Action);
+	//// ---------- Action time ----------
+	//// Call when the player does a time-costing action
+	//// The cost comes from ActionTimeCostMinutes
+	//UFUNCTION(BlueprintCallable, Category = "Shop Operation|Time")
+	//void ConsumeActionTime(EShopTimeAction Action);
 
-	// Same but with a custom amount of game minutes
-	UFUNCTION(BlueprintCallable, Category = "Shop Operation|Time")
-	void ConsumeTimeMinutes(float GameMinutes);
+	//// Same but with a custom amount of game minutes
+	//UFUNCTION(BlueprintCallable, Category = "Shop Operation|Time")
+	//void ConsumeTimeMinutes(float GameMinutes);
 
 	// ---------- Sales ----------
 	// Call when a pill is sold: adds to today's report and pays spirit stones into the wallet
