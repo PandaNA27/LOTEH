@@ -6,6 +6,9 @@
 #include "PlayerInventoryComponent.generated.h"
 
 
+// Fired whenever the carried items change: the inventory menu refreshes / rebuilds its list on it
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnInventoryChanged);
+
 UCLASS(ClassGroup = (Custom), meta = (BlueprintSpawnableComponent))
 class LOTEH_API UPlayerInventoryComponent : public UActorComponent
 {
@@ -31,6 +34,9 @@ private:
 	TArray<FStorageSlot> InventorySlots;
 
 public:
+	UPROPERTY(BlueprintAssignable, Category = "Inventory|Events")
+	FOnInventoryChanged OnInventoryChanged;
+
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
 	bool AddItem(FName ItemID, int32 Amount);
 
@@ -49,6 +55,7 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
 	int32 GetItemQuantity(FName ItemID) const;
 
+	// Only slots that really hold something (Quantity > 0), safe to build the menu from
 	UFUNCTION(BlueprintCallable, Category = "Inventory")
 	TArray<FStorageSlot> GetInventorySlots() const;
 

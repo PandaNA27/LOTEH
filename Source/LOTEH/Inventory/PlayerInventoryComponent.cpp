@@ -56,6 +56,12 @@ bool UPlayerInventoryComponent::CanAddItem(FName ItemID, int32 Amount) const
 
 bool UPlayerInventoryComponent::AddItem(FName ItemID, int32 Amount)
 {
+	// A zero / negative amount must never create an empty slot
+	if (ItemID.IsNone() || Amount <= 0)
+	{
+		return false;
+	}
+
 	for (FStorageSlot& Slot : InventorySlots)
 	{
 		if (Slot.ItemID == ItemID && Slot.Quantity < Slot.MaxStack)
@@ -68,6 +74,7 @@ bool UPlayerInventoryComponent::AddItem(FName ItemID, int32 Amount)
 
 			if (Amount <= 0)
 			{
+				OnInventoryChanged.Broadcast();
 				return true;
 			}
 		}
@@ -79,6 +86,7 @@ bool UPlayerInventoryComponent::AddItem(FName ItemID, int32 Amount)
 		NewSlot.ItemID = ItemID;
 		NewSlot.Quantity = Amount;
 		InventorySlots.Add(NewSlot);
+		OnInventoryChanged.Broadcast();
 		return true;
 	}
 
@@ -87,6 +95,11 @@ bool UPlayerInventoryComponent::AddItem(FName ItemID, int32 Amount)
 
 bool UPlayerInventoryComponent::RemoveItem(FName ItemID, int32 Amount)
 {
+	if (Amount <= 0)
+	{
+		return false;
+	}
+
 	for (int32 i = 0; i < InventorySlots.Num(); i++)
 	{
 		FStorageSlot& Slot = InventorySlots[i];
@@ -97,11 +110,13 @@ bool UPlayerInventoryComponent::RemoveItem(FName ItemID, int32 Amount)
 			{
 				Slot.Quantity -= Amount;
 
-				if (Slot.Quantity == 0)
+				// An empty stack disappears, so the menu never lists an ingredient with 0
+				if (Slot.Quantity <= 0)
 				{
 					InventorySlots.RemoveAt(i);
 				}
 
+				OnInventoryChanged.Broadcast();
 				return true;
 			}
 		}
@@ -127,7 +142,15 @@ int32 UPlayerInventoryComponent::GetItemQuantity(FName ItemID) const
 
 TArray<FStorageSlot> UPlayerInventoryComponent::GetInventorySlots() const
 {
-	return InventorySlots;
+	TArray<FStorageSlot> Result;
+	for (const FStorageSlot& Slot : InventorySlots)
+	{
+		if (Slot.ItemID != NAME_None && Slot.Quantity > 0)
+		{
+			Result.Add(Slot);
+		}
+	}
+	return Result;
 }
 
 TMap<FName, int32> UPlayerInventoryComponent::GetInventoryAsMap() const
@@ -148,4 +171,5 @@ TMap<FName, int32> UPlayerInventoryComponent::GetInventoryAsMap() const
 void UPlayerInventoryComponent::ClearInventory()
 {
 	InventorySlots.Empty();
+	OnInventoryChanged.Broadcast();
 }

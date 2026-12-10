@@ -1,175 +1,172 @@
-// Fill out your copyright notice in the Description page of Project Settings.
+#include "PlayerInteractionComponent.h"
+#include "Camera/CameraComponent.h"
+#include "DrawDebugHelpers.h"
+#include "GameFramework/Actor.h"
+#include "GameFramework/PlayerController.h"
+#include "Camera/PlayerCameraManager.h"
+#include "InteractableInterface.h"
+#include "Kismet/GameplayStatics.h"
+#include "Engine/Engine.h"
 
-
-#include "PlayerInventoryComponent.h"
-
-// Sets default values for this component's properties
-UPlayerInventoryComponent::UPlayerInventoryComponent()
+UPlayerInteractionComponent::UPlayerInteractionComponent()
 {
 	PrimaryComponentTick.bCanEverTick = true;
 }
 
 
-// Called when the game starts
-void UPlayerInventoryComponent::BeginPlay()
+void UPlayerInteractionComponent::BeginPlay()
 {
 	Super::BeginPlay();
+
+	//Find camera from owner
+	if (AActor* Owner = GetOwner())
+	{
+		PlayerCamera = Owner->FindComponentByClass<UCameraComponent>();
+	}
+
 }
 
-
-// Called every frame
-void UPlayerInventoryComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
+void UPlayerInteractionComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
-}
 
-int32 UPlayerInventoryComponent::GetAddableAmount(FName ItemID) const
-{
-	if (ItemID.IsNone())
+	// While inside a crafting session, nothing world-space needs to be hovered.
+	// Input is routed directly to UCraftingComponent by APlayerCharacter instead. See SetInteractionPaused.
+	if (bInteractionPaused)
 	{
-		return 0;
+		return;
 	}
 
-	// Room left in the existing stacks of this item
-	int32 Space = 0;
-	for (const FStorageSlot& Slot : InventorySlots)
-	{
-		if (Slot.ItemID == ItemID && Slot.Quantity < Slot.MaxStack)
-		{
-			Space += Slot.MaxStack - Slot.Quantity;
-		}
-	}
-
-	// AddItem puts the rest into ONE new slot, so a free slot adds at most one stack
-	if (InventorySlots.Num() < MaxSlots)
-	{
-		Space += FStorageSlot().MaxStack;
-	}
-
-	return Space;
+	PerformLineTrace();
 }
 
-bool UPlayerInventoryComponent::CanAddItem(FName ItemID, int32 Amount) const
+void UPlayerInteractionComponent::SetInteractionPaused(bool bPaused)
 {
-	return Amount > 0 && GetAddableAmount(ItemID) >= Amount;
+	if (bInteractionPaused == bPaused)
+		return;
+
+	bInteractionPaused = bPaused;
+
+	if (bInteractionPaused && CurrentInteractActor)
+	{
+		// Clear any stale hover target/highlight so nothing stays "highlighted" while paused.
+		CurrentInteractActor = nullptr;
+		OnHoverTargetChanged.Broadcast(nullptr);
+	}
 }
 
-bool UPlayerInventoryComponent::AddItem(FName ItemID, int32 Amount)
+bool UPlayerInteractionComponent::GetActiveCameraView(FVector& OutLocation, FRotator& OutRotation) const
 {
-	// A zero / negative amount must never create an empty slot
-	if (ItemID.IsNone() || Amount <= 0)
+	APlayerController* PC = GetOwner() ? Cast<APlayerController>(GetOwner()->GetInstigatorController()) : nullptr;
+	if (!PC || !PC->PlayerCameraManager)
 	{
 		return false;
 	}
 
-	for (FStorageSlot& Slot : InventorySlots)
+	// PlayerCameraManager always reflects whatever is actually being rendered right now, regardless of which actor is the current ViewTarget (player camera, a crafting-focus camera, etc). 
+	// Using this instead of a cached UCameraComponent* keeps trace/deprojection correct across camera transitions.
+	OutLocation = PC->PlayerCameraManager->GetCameraLocation();
+	OutRotation = PC->PlayerCameraManager->GetCameraRotation();
+	return true;
+}
+
+void UPlayerInteractionComponent::Interact()
+{
+	UE_LOG(LogTemp, Warning, TEXT("Interact() called, CurrentInteractActor=%s"),
+		CurrentInteractActor ? *CurrentInteractActor->GetName() : TEXT("NULL"));
+
+	if (!CurrentInteractActor)
+		return;
+	if (CurrentInteractActor->Implements<UInteractableInterface>())
 	{
-		if (Slot.ItemID == ItemID && Slot.Quantity < Slot.MaxStack)
+		IInteractableInterface::Execute_Interact(CurrentInteractActor);
+	}
+}
+void UPlayerInteractionComponent::LeftMousePressed()
+{
+	if (!CurrentInteractActor)
+		return;
+	if (CurrentInteractActor->Implements<UInteractableInterface>())
+	{
+		IInteractableInterface::Execute_StartInteraction(CurrentInteractActor);
+	}
+}
+void UPlayerInteractionComponent::LeftMouseReleased()
+{
+	if (!CurrentInteractActor)
+		return;
+	if (CurrentInteractActor->Implements<UInteractableInterface>())
+	{
+		IInteractableInterface::Execute_StopInteraction(CurrentInteractActor);
+	}
+}
+
+void UPlayerInteractionComponent::MouseMove(FVector2D Delta)
+{
+	if (!CurrentInteractActor) return;
+	if (CurrentInteractActor->Implements<UInteractableInterface>())
+	{
+		IInteractableInterface::Execute_UpdateInteraction(CurrentInteractActor, Delta);
+	}
+}
+
+void UPlayerInteractionComponent::PerformLineTrace()
+{
+	FVector start;
+	FRotator rotation;
+
+	if (!GetActiveCameraView(start, rotation))
+		return;
+
+	AActor* PreviousInteractActor = CurrentInteractActor;
+
+	FVector end = start + rotation.Vector() * interactionDistance;
+
+	FHitResult hit;
+	FCollisionQueryParams params;
+	params.AddIgnoredActor(GetOwner());
+	bool hitObject = GetWorld()->LineTraceSingleByChannel(hit, start, end, ECC_Visibility, params);
+
+	//Reset first
+	CurrentInteractActor = nullptr;
+
+	if (hitObject)
+	{
+		AActor* HitActor = hit.GetActor();
+
+		if (HitActor)
 		{
-			int32 space = Slot.MaxStack - Slot.Quantity;
-			int32 AddAmount = FMath::Min(space, Amount);
-
-			Slot.Quantity += AddAmount;
-			Amount -= AddAmount;
-
-			if (Amount <= 0)
+			/*if (HitActor->Implements<UInteractableInterface>())
 			{
-				OnInventoryChanged.Broadcast();
-				return true;
-			}
-		}
-	}
-
-	if (InventorySlots.Num() < MaxSlots)
-	{
-		FStorageSlot NewSlot;
-		NewSlot.ItemID = ItemID;
-		NewSlot.Quantity = Amount;
-		InventorySlots.Add(NewSlot);
-		OnInventoryChanged.Broadcast();
-		return true;
-	}
-
-	return false;
-}
-
-bool UPlayerInventoryComponent::RemoveItem(FName ItemID, int32 Amount)
-{
-	if (Amount <= 0)
-	{
-		return false;
-	}
-
-	for (int32 i = 0; i < InventorySlots.Num(); i++)
-	{
-		FStorageSlot& Slot = InventorySlots[i];
-
-		if (Slot.ItemID == ItemID)
-		{
-			if (Slot.Quantity >= Amount)
+				CurrentInteractActor = HitActor;
+			}*/
+			AActor* Candidate = HitActor;
+			while (Candidate && !Candidate->Implements<UInteractableInterface>())
 			{
-				Slot.Quantity -= Amount;
-
-				// An empty stack disappears, so the menu never lists an ingredient with 0
-				if (Slot.Quantity <= 0)
-				{
-					InventorySlots.RemoveAt(i);
-				}
-
-				OnInventoryChanged.Broadcast();
-				return true;
+				Candidate = Candidate->GetAttachParentActor();
 			}
+			CurrentInteractActor = Candidate;
 		}
 	}
 
-	return false;
-}
-
-int32 UPlayerInventoryComponent::GetItemQuantity(FName ItemID) const
-{
-	// Sum every stack of this item
-	int32 Total = 0;
-	for (const FStorageSlot& Slot : InventorySlots)
+	if (CurrentInteractActor != PreviousInteractActor)
 	{
-		if (Slot.ItemID == ItemID)
-		{
-			Total += Slot.Quantity;
-		}
+		OnHoverTargetChanged.Broadcast(CurrentInteractActor);
 	}
 
-	return Total;
-}
-
-TArray<FStorageSlot> UPlayerInventoryComponent::GetInventorySlots() const
-{
-	TArray<FStorageSlot> Result;
-	for (const FStorageSlot& Slot : InventorySlots)
+	//DrawDebugLine(GetWorld(), start, end, hitObject ? FColor::Green : FColor::Red, false, 0.0f, 0, 1.0f);
+	if (hitObject)
 	{
-		if (Slot.ItemID != NAME_None && Slot.Quantity > 0)
+		DrawDebugSphere(GetWorld(), hit.ImpactPoint, 2.f, 8, FColor::Yellow, false, 0.f);
+		if (GEngine)
 		{
-			Result.Add(Slot);
+			GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Cyan,
+				FString::Printf(TEXT("Hit: %s | Comp: %s | Dist: %.1f"),
+					*GetNameSafe(hit.GetActor()), *GetNameSafe(hit.GetComponent()), hit.Distance));
 		}
 	}
-	return Result;
-}
-
-TMap<FName, int32> UPlayerInventoryComponent::GetInventoryAsMap() const
-{
-	TMap<FName, int32> Result;
-
-	for (const FStorageSlot& Slot : InventorySlots)
+	else if (GEngine)
 	{
-		if (Slot.ItemID != NAME_None && Slot.Quantity > 0)
-		{
-			Result.Add(Slot.ItemID, Slot.Quantity);
-		}
+		GEngine->AddOnScreenDebugMessage(1, 0.f, FColor::Red, TEXT("No hit"));
 	}
-
-	return Result;
-}
-
-void UPlayerInventoryComponent::ClearInventory()
-{
-	InventorySlots.Empty();
-	OnInventoryChanged.Broadcast();
 }

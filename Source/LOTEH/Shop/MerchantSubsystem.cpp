@@ -4,8 +4,6 @@
 #include "LotehDialogueTypes.h"
 #include "OperationManager.h"
 #include "TimeManager.h"
-#include "PlayerCharacter.h"
-#include "PlayerInteractionComponent.h"
 #include "PlayerInventoryComponent.h"
 #include "CraftingComponent.h"
 #include "ItemData.h"
@@ -240,10 +238,10 @@ void UMerchantSubsystem::OpenShopForVisit()
 {
 	Phase = EVisitPhase::Shopping;
 
-	if (!OpenMerchantShop(Config.ShopWidgetClass))
+	if (!OpenMerchantShop())
 	{
-		// Never trap the player: no shop UI means no business, the merchant just leaves
-		UE_LOG(LogTemp, Warning, TEXT("[Merchant] Could not open the shop UI (shop widget class missing?)"));
+		// Never trap the player: no shop means no business, the merchant just leaves
+		UE_LOG(LogTemp, Warning, TEXT("[Merchant] Could not open the shop"));
 		FinishVisit();
 	}
 }
@@ -366,55 +364,6 @@ void UMerchantSubsystem::ResumeClock()
 	PausedTimeManager.Reset();
 }
 
-void UMerchantSubsystem::LockPlayerForShop(bool bLock)
-{
-	if (bLock == bPlayerLocked)
-	{
-		return;
-	}
-
-	if (bLock)
-	{
-		UWorld* World = GetWorld();
-		APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
-		APlayerCharacter* Player = PC ? Cast<APlayerCharacter>(PC->GetPawn()) : nullptr;
-		if (!Player)
-		{
-			return;
-		}
-
-		// Game input stays alive (IA_Back / Esc), so block movement, looking and world interaction by hand
-		LockedPlayer = Player;
-		PrevPlayerMode = static_cast<uint8>(Player->GetPlayerMode());
-		Player->SetPlayerMode(EPlayerMode::Dialogue);
-
-		UPlayerInteractionComponent* Interaction = Player->FindComponentByClass<UPlayerInteractionComponent>();
-		LockedInteraction = Interaction;
-		if (Interaction)
-		{
-			bPrevInteractionPaused = Interaction->IsInteractionPaused();
-			Interaction->SetInteractionPaused(true);
-		}
-
-		bPlayerLocked = true;
-	}
-	else
-	{
-		if (APlayerCharacter* Player = LockedPlayer.Get())
-		{
-			Player->SetPlayerMode(static_cast<EPlayerMode>(PrevPlayerMode));
-		}
-		if (UPlayerInteractionComponent* Interaction = LockedInteraction.Get())
-		{
-			Interaction->SetInteractionPaused(bPrevInteractionPaused);
-		}
-
-		LockedPlayer.Reset();
-		LockedInteraction.Reset();
-		bPlayerLocked = false;
-	}
-}
-
 UPlayerInventoryComponent* UMerchantSubsystem::GetPlayerInventory() const
 {
 	UWorld* World = GetWorld();
@@ -426,14 +375,14 @@ UPlayerInventoryComponent* UMerchantSubsystem::GetPlayerInventory() const
 // =====================================================================
 // Shop UI
 // =====================================================================
-bool UMerchantSubsystem::OpenMerchantShop(TSubclassOf<UUserWidget> WidgetClass)
+bool UMerchantSubsystem::OpenMerchantShop()
 {
-	if (bOpen || !WidgetClass)
+	if (bOpen)
 	{
 		return false;
 	}
 
-	// A dialogue would reset the input mode when it ends, so open the shop after it
+	// The dialogue restores the input mode when it ends, so the shop must open after it
 	if (UDialogueSubsystem* Dialogue = UDialogueSubsystem::Get(this))
 	{
 		if (Dialogue->IsDialogueActive())
@@ -443,40 +392,15 @@ bool UMerchantSubsystem::OpenMerchantShop(TSubclassOf<UUserWidget> WidgetClass)
 		}
 	}
 
-	UWorld* World = GetWorld();
-	APlayerController* PC = World ? World->GetFirstPlayerController() : nullptr;
-	if (!PC)
-	{
-		return false;
-	}
-
-	Widget = CreateWidget<UUserWidget>(PC, WidgetClass);
-	if (!Widget)
-	{
-		return false;
-	}
-
-	// The widget builds its list in Construct, so the stock must exist before it is added
+	// The widget builds its list in Construct, so the stock must exist before the event fires
 	if (CurrentStock.Num() == 0)
 	{
 		RollStock();
 	}
 
 	bOpen = true;
-	Widget->AddToViewport(90);
 
-	bPrevShowMouseCursor = PC->bShowMouseCursor;
-
-	// GameAndUI (not UIOnly): UIOnly blocks Enhanced Input, so IA_Back / Esc would never fire
-	FInputModeGameAndUI InputMode;
-	InputMode.SetWidgetToFocus(Widget->TakeWidget());
-	InputMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-	InputMode.SetHideCursorDuringCapture(false);
-	PC->SetInputMode(InputMode);
-	PC->bShowMouseCursor = true;
-
-	LockPlayerForShop(true);
-
+	// Blueprint: create / show the widget, RegisterMenuOpened, input mode
 	OnMerchantShopOpened.Broadcast();
 	return true;
 }
@@ -489,31 +413,7 @@ void UMerchantSubsystem::CloseMerchantShop()
 	}
 	bOpen = false;
 
-	if (Widget)
-	{
-		Widget->RemoveFromParent();
-		Widget = nullptr;
-	}
-	LockPlayerForShop(false);
-
-	// Restore the input mode the same way the dialogue does
-	if (APlayerController* PC = GetWorld() ? GetWorld()->GetFirstPlayerController() : nullptr)
-	{
-		if (bPrevShowMouseCursor)
-		{
-			FInputModeGameAndUI RestoreMode;
-			RestoreMode.SetLockMouseToViewportBehavior(EMouseLockMode::DoNotLock);
-			RestoreMode.SetHideCursorDuringCapture(false);
-			PC->SetInputMode(RestoreMode);
-			PC->bShowMouseCursor = true;
-		}
-		else
-		{
-			PC->SetInputMode(FInputModeGameOnly());
-			PC->bShowMouseCursor = false;
-		}
-	}
-
+	// Blueprint: remove the widget, RegisterMenuClosed
 	OnMerchantShopClosed.Broadcast();
 
 	// Outside a visit nobody comes back for the stock; during a visit it stays for "shop again"

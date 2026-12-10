@@ -8,8 +8,6 @@
 class UUserWidget;
 class UItemData;
 class ATimeManager;
-class APlayerCharacter;
-class UPlayerInteractionComponent;
 class UPlayerInventoryComponent;
 
 // Everything the merchant needs from the level. Filled on the CustomerDirector, handed over in InitMerchant
@@ -42,9 +40,6 @@ struct FMerchantConfig
 	// Pieces of each ingredient in stock per visit, -1 = unlimited
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Merchant|Shop")
 	int32 StockPiecesPerItem = 20;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Merchant|Shop")
-	TSubclassOf<UUserWidget> ShopWidgetClass;
 
 	// Real seconds between closing the shop UI and the wrap-up line (avoids input / UI overlap bugs)
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Merchant|Shop", meta = (ClampMin = "0.0"))
@@ -142,11 +137,13 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Merchant")
 	void RollStock();
 
-	// Open the shop UI (rolls the stock if there is none). Fails if a dialogue is still active
+	// Logic only: marks the shop open and rolls the stock if there is none, then fires OnMerchantShopOpened.
+	// The Blueprint listens to that event and does everything visual (widget, RegisterMenuOpened, input mode)
+	// Fails if a dialogue is still active
 	UFUNCTION(BlueprintCallable, Category = "Merchant")
-	bool OpenMerchantShop(TSubclassOf<UUserWidget> WidgetClass);
+	bool OpenMerchantShop();
 
-	// Back button / Esc call this
+	// Back button / Esc call this. Fires OnMerchantShopClosed, the Blueprint removes the widget there
 	UFUNCTION(BlueprintCallable, Category = "Merchant")
 	void CloseMerchantShop();
 
@@ -242,7 +239,6 @@ private:
 
 	void PauseClock();
 	void ResumeClock();
-	void LockPlayerForShop(bool bLock);
 	UPlayerInventoryComponent* GetPlayerInventory() const;
 
 	// UPROPERTY so the tables / widget class inside are kept alive across level changes
@@ -252,9 +248,6 @@ private:
 	// This visit's random stock
 	UPROPERTY()
 	TArray<TObjectPtr<UItemData>> CurrentStock;
-
-	UPROPERTY()
-	TObjectPtr<UUserWidget> Widget;
 
 	UPROPERTY()
 	TSubclassOf<UUserWidget> DialogueWidgetClassCache;
@@ -280,15 +273,7 @@ private:
 
 	TWeakObjectPtr<ATimeManager> PausedTimeManager;
 
-	// Player lock while shopping
-	TWeakObjectPtr<APlayerCharacter> LockedPlayer;
-	TWeakObjectPtr<UPlayerInteractionComponent> LockedInteraction;
-	uint8 PrevPlayerMode = 0;
-	bool bPrevInteractionPaused = false;
-	bool bPlayerLocked = false;
-
 	bool bOpen = false;
-	bool bPrevShowMouseCursor = false;
 
 	static constexpr int32 MaxDialogueRetries = 20;
 	static constexpr float DialogueRetrySeconds = 0.5f;
