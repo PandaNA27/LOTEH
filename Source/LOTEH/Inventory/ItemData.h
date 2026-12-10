@@ -41,7 +41,7 @@ UCLASS()
 class LOTEH_API UItemData : public UPrimaryDataAsset
 {
 	GENERATED_BODY()
-	
+
 public:
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	FName ItemID;
@@ -53,36 +53,47 @@ public:
 	TArray<EItemEffect> Effects;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
-	EItemRarity Rarity;
+	EItemRarity Rarity = EItemRarity::Common;
 
-	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	// Spirit stones for ONE bundle (see PriceBundleSize)
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Price", meta = (ClampMin = "0"))
 	int32 Price = 0;
-	
-	// Price is for this many pieces, e.g. Red Date: Price=1, PriceBundleSize=4
-	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+
+	// Pieces in one bundle. 
+	// 1 = sold per piece (1 piece = Price stones).
+	// 4 = Price stones buy 4 pieces, e.g. Red Date: Price=1, PriceBundleSize=4
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Price", meta = (ClampMin = "1"))
 	int32 PriceBundleSize = 1;
+
+	// Pieces in one bundle, never below 1 (use this instead of reading PriceBundleSize)
+	UFUNCTION(BlueprintPure, Category = "Item")
+	int32 GetBundleSize() const { return FMath::Max(1, PriceBundleSize); }
+
+	// True if several pieces share one price: the UI then shows "x4" next to the price
+	UFUNCTION(BlueprintPure, Category = "Item")
+	bool IsSoldInBundles() const { return GetBundleSize() > 1; }
 
 	// Price per piece, used by pill price calculation
 	UFUNCTION(BlueprintPure, Category = "Item")
 	float GetUnitPrice() const
 	{
-		return PriceBundleSize > 0 ? static_cast<float>(Price) / PriceBundleSize : static_cast<float>(Price);
+		return static_cast<float>(Price) / GetBundleSize();
 	}
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	FString Description;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
-	UTexture2D* Icon;
+	UTexture2D* Icon = nullptr;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "World Mesh")
-	UStaticMesh* WorldMeshSmall;
+	UStaticMesh* WorldMeshSmall = nullptr;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "World Mesh")
-	UStaticMesh* WorldMeshMedium;
+	UStaticMesh* WorldMeshMedium = nullptr;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "World Mesh")
-	UStaticMesh* WorldMeshLarge;
+	UStaticMesh* WorldMeshLarge = nullptr;
 
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	FLinearColor PowderColor = FLinearColor::White;
