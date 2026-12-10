@@ -40,14 +40,16 @@ enum class ECustomerLeaveReason : uint8
 	Declined  UMETA(DisplayName = "Declined"), // Player declined the order
 	WrongPill UMETA(DisplayName = "WrongPill"),
 	Expired   UMETA(DisplayName = "Expired"),
-	Abandoned UMETA(DisplayName = "Abandoned")
+	Abandoned UMETA(DisplayName = "Abandoned"),
+	MerchantDone UMETA(DisplayName = "MerchantDone") // The merchant finished his business
 };
 
 UENUM(BlueprintType)
 enum class ECustomerVisitKind : uint8
 {
 	NewOrder       UMETA(DisplayName = "NewOrder"), // Comes to place an order
-	DeferredPickup UMETA(DisplayName = "DeferredPickup") // Comes back to pick up
+	DeferredPickup UMETA(DisplayName = "DeferredPickup"), // Comes back to pick up
+	Merchant       UMETA(DisplayName = "Merchant") // The merchant (panda) comes to sell ingredients
 };
 
 // One row = one order template, Row Name = DefId
@@ -104,7 +106,7 @@ struct FCustomerOrderDef : public FTableRowBase
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Fixed")
 	float FixedArrivalHour = -1.0f;
 
-    // Deferred ignores these, it is fixed to next day's Morning
+	// Deferred ignores these, it is fixed to next day's Morning
 	// Delivery only: days after accepting (0 = same day) and the due session
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Order|Due")
 	int32 DueDayOffset = 1;

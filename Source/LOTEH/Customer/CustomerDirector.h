@@ -3,6 +3,7 @@
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 #include "CustomerOrderTypes.h"
+#include "MerchantSubsystem.h" // FMerchantConfig
 #include "CustomerDirector.generated.h"
 
 class UDataTable;
@@ -46,6 +47,11 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Customer|Setup")
 	int32 MaxDeferredPerDay = 2;
+
+	// ---------- Merchant (panda) ----------
+	// Dialogue lines, shop widget, stock size, visit interval and arrival hour of the merchant
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Customer|Merchant")
+	FMerchantConfig MerchantConfig;
 
 	// ---------- Pacing (game hours) ----------
 	// Min gap between customers, also the wait before the first one
@@ -124,6 +130,7 @@ private:
 		Arriving,
 		Ordering,
 		WaitingForPill,
+		Merchant, // Merchant is talking / shop UI is open
 		Leaving
 	};
 
@@ -159,6 +166,10 @@ private:
 	UFUNCTION()
 	void HandleRefuseDialogueEnded();
 
+	// The merchant visit is over (player confirmed), let him walk out
+	UFUNCTION()
+	void HandleMerchantVisitFinished();
+
 	// Scheduling
 	void RefreshQueue();
 	void EnqueueVisit(const FCustomerVisit& Visit);
@@ -174,8 +185,15 @@ private:
 	void BeginLeaving(ECustomerLeaveReason Reason);
 	void FinishRefuse();
 
+	// Merchant
+	void QueueMerchantVisitIfDue();
+	void StartMerchantVisit();
+
 	UPROPERTY()
 	TObjectPtr<UCustomerOrderSubsystem> OrderSubsystem;
+
+	UPROPERTY()
+	TObjectPtr<UMerchantSubsystem> MerchantSubsystem;
 
 	TArray<FCustomerVisit> VisitQueue; // Due and waiting to come in
 	FCustomerVisit CurrentVisit;

@@ -24,6 +24,7 @@ void ACustomerDirector::BeginPlay()
 
 	UGameInstance* GI = GetGameInstance();
 	OrderSubsystem = GI ? GI->GetSubsystem<UCustomerOrderSubsystem>() : nullptr;
+	MerchantSubsystem = GI ? GI->GetSubsystem<UMerchantSubsystem>() : nullptr;
 
 	if (!OperationManagerRef)
 	{
@@ -46,6 +47,12 @@ void ACustomerDirector::BeginPlay()
 	OrderSubsystem->OnOrderEnded.AddUniqueDynamic(this, &ACustomerDirector::HandleOrderEnded);
 	OrderSubsystem->OnFailureLimitReached.AddUniqueDynamic(this, &ACustomerDirector::HandleFailureLimitReached);
 
+	if (MerchantSubsystem)
+	{
+		MerchantSubsystem->InitMerchant(MerchantConfig);
+		MerchantSubsystem->OnMerchantVisitFinished.AddUniqueDynamic(this, &ACustomerDirector::HandleMerchantVisitFinished);
+	}
+
 	OperationManagerRef->OnShopOpened.AddUniqueDynamic(this, &ACustomerDirector::HandleShopOpened);
 	OperationManagerRef->OnShopClosed.AddUniqueDynamic(this, &ACustomerDirector::HandleShopClosed);
 	OperationManagerRef->OnShopPhaseChanged.AddUniqueDynamic(this, &ACustomerDirector::HandlePhaseChanged);
@@ -58,6 +65,13 @@ void ACustomerDirector::BeginPlay()
 void ACustomerDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
 {
 	// Subsystems outlive the level, unbind on exit
+	if (MerchantSubsystem)
+	{
+		MerchantSubsystem->OnMerchantVisitFinished.RemoveDynamic(this, &ACustomerDirector::HandleMerchantVisitFinished);
+		// The level is going away: cancel a running merchant visit (UI, clock, input)
+		MerchantSubsystem->AbortMerchantVisit();
+	}
+
 	if (OrderSubsystem)
 	{
 		OrderSubsystem->OnCustomerDialogueResolved.RemoveDynamic(this, &ACustomerDirector::HandleDialogueResolved);
@@ -146,6 +160,11 @@ void ACustomerDirector::HandleClosingTime()
 void ACustomerDirector::HandleShopClosed()
 {
 	// Closed: clear whatever is left over
+	if (MerchantSubsystem)
+	{
+		MerchantSubsystem->AbortMerchantVisit();
+	}
+
 	GetWorldTimerManager().ClearTimer(NextVisitHandle);
 	GetWorldTimerManager().ClearTimer(DialogueRetryHandle);
 
@@ -251,6 +270,9 @@ void ACustomerDirector::RefreshQueue()
 		Visit.ArriveAbsHour = Def.FixedDay * 24.0f + (Def.FixedArrivalHour >= 0.0f ? Def.FixedArrivalHour : SessionStart);
 		EnqueueVisit(Visit);
 	}
+
+	// 3.The merchant, if he is due today
+	QueueMerchantVisitIfDue();
 
 	TryStartNextVisit();
 }
@@ -385,6 +407,15 @@ void ACustomerDirector::BeginVisit(const FCustomerVisit& Visit)
 	VisitState = EVisitState::Arriving;
 	DialogueRetryCount = 0;
 
+	// The merchant has no order def: spawn him with an empty def (Blueprint branches on Visit.Kind)
+	if (Visit.Kind == ECustomerVisitKind::Merchant)
+	{
+		// Keep last: the default implementation runs the rest synchronously
+		const FCustomerVisit MerchantVisitCopy = CurrentVisit;
+		SpawnCustomer(MerchantVisitCopy, FCustomerOrderDef());
+		return;
+	}
+
 	FCustomerOrderDef Def;
 	if (!OrderSubsystem->GetOrderDef(Visit.DefId, Def))
 	{
@@ -407,6 +438,12 @@ void ACustomerDirector::NotifyCustomerReady()
 {
 	if (!bHasVisit || VisitState != EVisitState::Arriving)
 	{
+		return;
+	}
+
+	if (CurrentVisit.Kind == ECustomerVisitKind::Merchant)
+	{
+		StartMerchantVisit();
 		return;
 	}
 
@@ -640,6 +677,57 @@ void ACustomerDirector::FinishRefuse()
 
 	// The order ends as Abandoned (counts as a failure) -> HandleOrderEnded makes the customer leave
 	OrderSubsystem->AbandonOrder(CurrentVisit.OrderId);
+}
+
+// =====================================================================
+// Merchant
+// =====================================================================
+void ACustomerDirector::QueueMerchantVisitIfDue()
+{
+	// Endless mode only: the tutorial map has no merchant visits
+	if (!MerchantSubsystem || !OperationManagerRef || !TimeManagerRef || OperationManagerRef->bIsTutorialStage)
+	{
+		return;
+	}
+
+	// The subsystem decides by day: first visit day, then every 3 (friendly) / 5 (not friendly) days
+	const int32 Day = TimeManagerRef->GetCurrentDay();
+	if (!MerchantSubsystem->ConsumeMerchantVisitForDay(Day))
+	{
+		return;
+	}
+
+	FCustomerVisit Visit;
+	Visit.Kind = ECustomerVisitKind::Merchant;
+	Visit.ArriveAbsHour = Day * 24.0f + MerchantSubsystem->GetArrivalHour();
+	EnqueueVisit(Visit); // Also blocks closing the shop until he has left
+}
+
+void ACustomerDirector::StartMerchantVisit()
+{
+	if (!bHasVisit || VisitState != EVisitState::Arriving)
+	{
+		return;
+	}
+
+	// Set before starting: the visit may finish synchronously when data is missing
+	VisitState = EVisitState::Merchant;
+
+	// Cannot start: he just leaves and comes again the next day
+	if (!MerchantSubsystem || !MerchantSubsystem->BeginMerchantVisit(DialogueWidgetClass))
+	{
+		BeginLeaving(ECustomerLeaveReason::MerchantDone);
+	}
+}
+
+void ACustomerDirector::HandleMerchantVisitFinished()
+{
+	if (!bHasVisit || CurrentVisit.Kind != ECustomerVisitKind::Merchant || VisitState != EVisitState::Merchant)
+	{
+		return;
+	}
+
+	BeginLeaving(ECustomerLeaveReason::MerchantDone);
 }
 
 // =====================================================================

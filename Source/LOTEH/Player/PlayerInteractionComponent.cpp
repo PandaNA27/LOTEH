@@ -1,6 +1,3 @@
-// Fill out your copyright notice in the Description page of Project Settings.
-
-
 #include "PlayerInteractionComponent.h"
 #include "Camera/CameraComponent.h"
 #include "DrawDebugHelpers.h"
@@ -26,20 +23,20 @@ void UPlayerInteractionComponent::BeginPlay()
 	{
 		PlayerCamera = Owner->FindComponentByClass<UCameraComponent>();
 	}
-	
+
 }
 
 void UPlayerInteractionComponent::TickComponent(float DeltaTime, ELevelTick TickType, FActorComponentTickFunction* ThisTickFunction)
 {
 	Super::TickComponent(DeltaTime, TickType, ThisTickFunction);
 
-	// While inside a crafting session, nothing world-space needs to be hovered — 
+	// While inside a crafting session, nothing world-space needs to be hovered.
 	// Input is routed directly to UCraftingComponent by APlayerCharacter instead. See SetInteractionPaused.
 	if (bInteractionPaused)
 	{
 		return;
 	}
-	
+
 	PerformLineTrace();
 }
 
@@ -75,7 +72,7 @@ bool UPlayerInteractionComponent::GetActiveCameraView(FVector& OutLocation, FRot
 
 void UPlayerInteractionComponent::Interact()
 {
-	UE_LOG(LogTemp, Warning, TEXT("Interact() called, CurrentInteractActor=%s"), 
+	UE_LOG(LogTemp, Warning, TEXT("Interact() called, CurrentInteractActor=%s"),
 		CurrentInteractActor ? *CurrentInteractActor->GetName() : TEXT("NULL"));
 
 	if (!CurrentInteractActor)
