@@ -7,7 +7,7 @@
 
 class UAudioComponent;
 
-UCLASS()
+UCLASS(Config = GameUserSettings)
 class LOTEH_API UAudioSubsystem : public UGameInstanceSubsystem
 {
 	GENERATED_BODY()
@@ -33,6 +33,27 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Audio")
 	void PlaySFXAtLocation(ELotehSFX SFX, FVector Location, float VolumeMultiplier = 1.0f, float PitchMultiplier = 1.0f);
 
+	UFUNCTION(BlueprintCallable, Category = "Audio")
+	void PlayLoopSFX(ELotehSFX SFX, float FadeInTime = 0.1f);
+
+	UFUNCTION(BlueprintCallable, Category = "Audio")
+	void StopLoopSFX(ELotehSFX SFX, float FadeOutTime = 0.1f);
+
+	UFUNCTION(BlueprintCallable, Category = "Audio|Volume")
+	void SetBGMVolume(float NewVolume);
+
+	UFUNCTION(BlueprintCallable, Category = "Audio|Volume")
+	void SetSFXVolume(float NewVolume);
+
+	UFUNCTION(BlueprintPure, Category = "Audio|Volume")
+	float GetBGMVolume() const { return UserBGMVolume; }
+
+	UFUNCTION(BlueprintPure, Category = "Audio|Volume")
+	float GetSFXVolume() const { return UserSFXVolume; }
+
+	UFUNCTION(BlueprintCallable, Category = "Audio|Volume")
+	void SaveVolumeSettings();
+
 private:
 	UWorld* GetAudioWorld() const;
 
@@ -43,4 +64,13 @@ private:
 	TObjectPtr<UAudioComponent> CurrentBGMComp;
 
 	ELotehBGM CurrentBGM = ELotehBGM::None;
+
+	UPROPERTY()
+	TMap<ELotehSFX, TObjectPtr<UAudioComponent>> LoopingSFXComps;
+
+	UPROPERTY(Config)
+	float UserBGMVolume = 1.0f;
+
+	UPROPERTY(Config)
+	float UserSFXVolume = 1.0f;
 };

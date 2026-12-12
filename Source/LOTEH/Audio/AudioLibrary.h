@@ -23,7 +23,15 @@ enum class ELotehSFX : uint8
 	OrderComplete   UMETA(DisplayName = "Order Complete"),
 	WindChime		UMETA(DisplayName = "Wind Chime"),
 	Grinding		UMETA(DisplayName = "Grinding"),
-	TempleBell		UMETA(DisplayName = "Temple Bell")
+	PourHerb,
+	TempleBell		UMETA(DisplayName = "Temple Bell"),
+	Mixing,
+	StickingAgent,
+	MoldingBoardClick,
+	Molding,
+	FurnaceSmallFire,
+	FurnaceMidFire,
+	FurnaceHighFire
 };
 
 UCLASS(BlueprintType)
