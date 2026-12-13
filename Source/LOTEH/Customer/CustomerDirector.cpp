@@ -53,6 +53,10 @@ void ACustomerDirector::BeginPlay()
 		MerchantSubsystem->OnMerchantVisitFinished.AddUniqueDynamic(this, &ACustomerDirector::HandleMerchantVisitFinished);
 	}
 
+	UE_LOG(LogTemp, Warning, TEXT("[Director] Ready. OrderDefTable=%s rows=%d, MaxFillersPerDay=%d"),
+		OrderDefTable ? *OrderDefTable->GetName() : TEXT("NONE (customers cannot be picked!)"),
+		OrderDefTable ? OrderDefTable->GetRowNames().Num() : 0, MaxFillersPerDay);
+
 	OperationManagerRef->OnShopOpened.AddUniqueDynamic(this, &ACustomerDirector::HandleShopOpened);
 	OperationManagerRef->OnShopClosed.AddUniqueDynamic(this, &ACustomerDirector::HandleShopClosed);
 	OperationManagerRef->OnShopPhaseChanged.AddUniqueDynamic(this, &ACustomerDirector::HandlePhaseChanged);
@@ -121,14 +125,16 @@ FText ACustomerDirector::GetCurrentCustomerName() const
 // =====================================================================
 void ACustomerDirector::HandleShopOpened()
 {
+	UE_LOG(LogTemp, Warning, TEXT("[Director] Shop opened. TutorialRunning=%d"), IsTutorialRunning() ? 1 : 0);
 	if (IsTutorialRunning() || !OrderSubsystem)
 	{
 		return; // The tutorial is driven by TutorialManager
 	}
 
+	// The first customer comes soon, later ones follow the normal filler interval
 	const float Now = GetNowAbsHour();
-	NextVisitAbsHour = Now + MinGapBetweenCustomersHours; // A short breather for the player
-	ScheduleNextFiller(Now);
+	NextVisitAbsHour = Now + FirstCustomerDelayHours;
+	NextFillerAbsHour = Now + FirstCustomerDelayHours;
 	RefreshQueue();
 }
 
@@ -371,6 +377,7 @@ void ACustomerDirector::TryStartFiller(float NowAbs)
 	ScheduleNextFiller(NowAbs);
 
 	const FName DefId = OrderSubsystem->PickRandomOrderDef();
+	UE_LOG(LogTemp, Warning, TEXT("[Director] Filler picked def '%s'"), *DefId.ToString());
 	FCustomerOrderDef Def;
 	if (DefId.IsNone() || !OrderSubsystem->GetOrderDef(DefId, Def))
 	{
@@ -636,6 +643,12 @@ void ACustomerDirector::NotifyCustomerLeft()
 
 	NextVisitAbsHour = GetNowAbsHour() + MinGapBetweenCustomersHours;
 
+	// The next random customer comes a while after this one left, so the player is never rushed
+	if (!OperationManagerRef->IsAfterHours())
+	{
+		ScheduleNextFiller(GetNowAbsHour());
+	}
+
 	// Clock is frozen after closing time, use a real-time timer for the next one
 	if (OperationManagerRef->IsAfterHours())
 	{
@@ -838,6 +851,20 @@ bool ACustomerDirector::IsTutorialRunning() const
 	const UGameInstance* GI = GetGameInstance();
 	const UTutorialManagerSubsystem* Tutorial = GI ? GI->GetSubsystem<UTutorialManagerSubsystem>() : nullptr;
 	return Tutorial && Tutorial->IsTutorialActive();
+}
+
+void ACustomerDirector::DebugPrintState()
+{
+	const float Now = GetNowAbsHour();
+	UE_LOG(LogTemp, Warning, TEXT("[Director] STATE: gameOver=%d tutorialRunning=%d hasVisit=%d visitState=%d queue=%d"),
+		bGameOver ? 1 : 0, IsTutorialRunning() ? 1 : 0, bHasVisit ? 1 : 0, static_cast<int32>(VisitState), VisitQueue.Num());
+	UE_LOG(LogTemp, Warning, TEXT("[Director] STATE: now=%.2f nextVisit=%.2f nextFiller=%.2f fillersToday=%d/%d"),
+		Now, NextVisitAbsHour, NextFillerAbsHour, FillerCountToday, MaxFillersPerDay);
+	if (OperationManagerRef)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Director] STATE: shopOpen=%d afterHours=%d canReceiveOrders=%d"),
+			OperationManagerRef->IsShopOpen() ? 1 : 0, OperationManagerRef->IsAfterHours() ? 1 : 0, OperationManagerRef->CanReceiveCustomerOrders() ? 1 : 0);
+	}
 }
 
 bool ACustomerDirector::IsTutorialStage() const

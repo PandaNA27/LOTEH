@@ -60,7 +60,11 @@ public:
 	FMerchantConfig MerchantConfig;
 
 	// ---------- Pacing (game hours) ----------
-	// Min gap between customers, also the wait before the first one
+	// Game hours after the shop opens before the first customer, keep it short so the player knows what to do
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Customer|Pacing", meta = (ClampMin = "0.0"))
+	float FirstCustomerDelayHours = 0.1f;
+
+	// Min gap between customers
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Customer|Pacing", meta = (ClampMin = "0.0"))
 	float MinGapBetweenCustomersHours = 0.3f;
 
@@ -109,6 +113,10 @@ public:
 
 	UFUNCTION(BlueprintPure, Category = "Customer|Tutorial")
 	bool IsTutorialStage() const;
+
+	// Debug: print why customers may not be coming (bind to a key in Blueprint)
+	UFUNCTION(BlueprintCallable, Category = "Customer|Debug")
+	void DebugPrintState();
 
 protected:
 	// Spawn the customer and walk to the counter. 

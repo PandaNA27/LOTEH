@@ -18,20 +18,21 @@ enum class ELotehBGM : uint8
 UENUM(BlueprintType)
 enum class ELotehSFX : uint8
 {
-	None            UMETA(DisplayName = "None"),
-	CustomerEnter   UMETA(DisplayName = "Customer Enter"),
-	OrderComplete   UMETA(DisplayName = "Order Complete"),
-	WindChime		UMETA(DisplayName = "Wind Chime"),
-	Grinding		UMETA(DisplayName = "Grinding"),
+	None,
+	CustomerEnter,
+	OrderComplete,
+	WindChime,
+	Grinding,
 	PourHerb,
-	TempleBell		UMETA(DisplayName = "Temple Bell"),
+	TempleBell,
 	Mixing,
 	StickingAgent,
 	MoldingBoardClick,
 	Molding,
 	FurnaceSmallFire,
 	FurnaceMidFire,
-	FurnaceHighFire
+	FurnaceHighFire,
+	Toad
 };
 
 UCLASS(BlueprintType)

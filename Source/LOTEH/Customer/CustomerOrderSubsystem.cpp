@@ -405,14 +405,12 @@ void UCustomerOrderSubsystem::HandleTimeChanged(float NewHour)
 	}
 
 	ATimeManager* TM = CachedTM.Get();
-	AOperationManager* OM = GetOperationManager();
 	if (!TM)
 	{
 		return;
 	}
 
 	const float Now = TM->GetCurrentDay() * 24.0f + NewHour;
-	const bool bHasPhases = OM && OM->PhaseConfigs.Num() > 0;
 
 	TArray<int32> ExpiredIds;
 	for (const FCustomerOrder& Order : ActiveOrders)
@@ -422,8 +420,9 @@ void UCustomerOrderSubsystem::HandleTimeChanged(float NewHour)
 			continue;
 		}
 
-		// Customer waiting at the door: the last session does not expire, wait for delivery or refusal
-		if (Order.OrderId == HeldOrderId && bHasPhases && Order.DueSession == OM->PhaseConfigs.Last().Phase)
+		// A customer waiting at the counter never leaves on their own
+		// The order lasts until the pill is delivered or the player refuses
+		if (Order.OrderId == HeldOrderId)
 		{
 			continue;
 		}
