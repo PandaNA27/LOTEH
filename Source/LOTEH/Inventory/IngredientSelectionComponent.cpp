@@ -2,6 +2,7 @@
 
 
 #include "IngredientSelectionComponent.h"
+#include "PillRecipeData.h"
 #include "PlayerInventoryComponent.h"
 #include "TutorialManagerSubsystem.h"
 
@@ -126,6 +127,13 @@ bool UIngredientSelectionComponent::ConfirmForCrafting()
 	if (!Inventory)
 		return false;
 
+	// Tutorial gate: refuse to start crafting with the wrong ingredients
+	if (RequiredRecipe && !DoesSelectionMatchRecipe(RequiredRecipe))
+	{
+		OnConfirmRejected.Broadcast();
+		return false;
+	}
+
 	// Commit anything not yet committed
 	CommitPendingToInventory();
 
@@ -209,6 +217,54 @@ void UIngredientSelectionComponent::ClearConfirmedCraftingIngredients()
 {
 	ConfirmedIngredientsWithQuantity.Empty();
 	ConfirmedIngredients.Empty();
+}
+
+bool UIngredientSelectionComponent::DoesSelectionMatchRecipe(const UPillRecipeData* Recipe) const
+{
+	if (!Recipe || !Inventory)
+		return false;
+
+	// The final batch = what is already in the inventory + the pending change
+	TMap<FName, int32> Batch = Inventory->GetInventoryAsMap();
+	for (const TPair<FName, int32>& Pair : PendingQuantities)
+	{
+		Batch.FindOrAdd(Pair.Key) += Pair.Value;
+	}
+	// Remove entries that ended at 0 or less
+	for (auto It = Batch.CreateIterator(); It; ++It)
+	{
+		if (It.Value() <= 0) It.RemoveCurrent();
+	}
+
+	// Must contain the same ingredient types as the recipe
+	if (Batch.Num() != Recipe->Requirements.Num())
+		return false;
+
+	// Each type must have exactly the required quantity
+	for (const FPillRecipeRequirement& Req : Recipe->Requirements)
+	{
+		const int32* Have = Batch.Find(Req.IngredientID);
+		if (!Have || *Have != Req.RequiredQuantity)
+			return false;
+	}
+	return true;
+}
+
+bool UIngredientSelectionComponent::CheckRequiredRecipe()
+{
+	// RequiredRecipe = null, not tutorial stage
+	if (RequiredRecipe == nullptr)
+	{
+		return true;
+	}
+
+	if (DoesSelectionMatchRecipe(RequiredRecipe) == false)
+	{
+		OnConfirmRejected.Broadcast();
+		return false;
+	}
+
+	return true;
 }
 
 void UIngredientSelectionComponent::CommitPendingToInventory()
