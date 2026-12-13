@@ -42,6 +42,9 @@ private:
 
 	static void AnalyseOverAdded(const TMap<FName, int32>& UsedIngredients,	const TMap<FName, UItemData*>& IngredientDatabase, const UPillRecipeData* Recipe, FName& OutFlavourIngredientID, TArray<EPillSideEffect>& OutMysteryEffects);
 
+	// The side effect with the most pieces among the used ingredients (None and Flavour are ignored, a tie is picked randomly)
+	static EPillSideEffect CalcDominantSideEffect(const TMap<FName, int32>& UsedIngredients, const TMap<FName, UItemData*>& IngredientDatabase);
+
 	static int32 CalcIngredientPrice(const TMap<FName, int32>& UsedIngredients, const TMap<FName, UItemData*>& IngredientDatabase, float StaffFeeRate);
 
 };

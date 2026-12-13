@@ -65,6 +65,9 @@ FPillOutcome UPillRecipeResolver::ResolvePillOutcome(
 	// Start with a base price from the ingredients
 	Outcome.Price = CalcIngredientPrice(UsedIngredients, IngredientDatabase, StaffFeeRate);
 
+	// Every outcome carries this, the customer reacts to it when the pill is wrong
+	Outcome.DominantSideEffect = CalcDominantSideEffect(UsedIngredients, IngredientDatabase);
+
 	// Side effects the used ingredients can cause
 	const TArray<EPillSideEffect> IngredientEffects = CollectIngredientSideEffects(UsedIngredients, IngredientDatabase);
 
@@ -243,7 +246,7 @@ TArray<EPillSideEffect> UPillRecipeResolver::CollectIngredientSideEffects(const 
 	return Effects;
 }
 
-void UPillRecipeResolver::AnalyseOverAdded(const TMap<FName, int32>& UsedIngredients, const TMap<FName, UItemData*>& IngredientDatabase, const UPillRecipeData* Recipe,	FName& OutFlavourIngredientID, TArray<EPillSideEffect>& OutMysteryEffects)
+void UPillRecipeResolver::AnalyseOverAdded(const TMap<FName, int32>& UsedIngredients, const TMap<FName, UItemData*>& IngredientDatabase, const UPillRecipeData* Recipe, FName& OutFlavourIngredientID, TArray<EPillSideEffect>& OutMysteryEffects)
 {
 	OutFlavourIngredientID = NAME_None;
 	OutMysteryEffects.Reset();
@@ -274,6 +277,48 @@ void UPillRecipeResolver::AnalyseOverAdded(const TMap<FName, int32>& UsedIngredi
 			OutMysteryEffects.AddUnique(Effect); // Over-added ingredient with a real side effect
 		}
 	}
+}
+
+EPillSideEffect UPillRecipeResolver::CalcDominantSideEffect(const TMap<FName, int32>& UsedIngredients, const TMap<FName, UItemData*>& IngredientDatabase)
+{
+	// Add up the pieces used for each side effect
+	TMap<EPillSideEffect, int32> Totals;
+	for (const TPair<FName, int32>& Pair : UsedIngredients)
+	{
+		const UItemData* const* IngredientPtr = IngredientDatabase.Find(Pair.Key);
+		if (!IngredientPtr || !*IngredientPtr)
+		{
+			continue;
+		}
+
+		// Flavour is harmless, so it never makes a customer angry
+		const EPillSideEffect Effect = (*IngredientPtr)->SideEffect;
+		if (Effect == EPillSideEffect::None || Effect == EPillSideEffect::Flavour)
+		{
+			continue;
+		}
+		Totals.FindOrAdd(Effect) += Pair.Value;
+	}
+
+	// Find the biggest total, keep every effect that ties for it
+	int32 Best = 0;
+	TArray<EPillSideEffect> Top;
+	for (const TPair<EPillSideEffect, int32>& Pair : Totals)
+	{
+		if (Pair.Value > Best)
+		{
+			Best = Pair.Value;
+			Top.Reset();
+			Top.Add(Pair.Key);
+		}
+		else if (Pair.Value == Best)
+		{
+			Top.Add(Pair.Key);
+		}
+	}
+
+	// A tie is picked randomly
+	return Top.Num() > 0 ? Top[FMath::RandRange(0, Top.Num() - 1)] : EPillSideEffect::None;
 }
 
 int32 UPillRecipeResolver::CalcIngredientPrice(const TMap<FName, int32>& UsedIngredients, const TMap<FName, UItemData*>& IngredientDatabase, float StaffFeeRate)

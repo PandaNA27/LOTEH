@@ -84,6 +84,13 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Customer Order")
 	bool GetOrderDef(FName DefId, FCustomerOrderDef& OutDef) const;
 
+	// The pill handed over most recently (the customer reacts to it after the order ends)
+	UFUNCTION(BlueprintPure, Category = "Customer Order")
+	FPillOutcome GetLastDeliveredPill() const { return LastDeliveredPill; }
+
+	UFUNCTION(BlueprintPure, Category = "Customer Order")
+	int32 GetLastDeliveredOrderId() const { return LastDeliveredOrderId; }
+
 	UFUNCTION(BlueprintPure, Category = "Customer Order")
 	int32 GetFailureCount() const { return FailureCount; }
 
@@ -124,11 +131,11 @@ public:
 	FOnCustomerDialogueResolved OnCustomerDialogueResolved;
 
 private:
-	enum class EDecision : uint8 
-	{ 
-		Unknown, 
-		Accepted, 
-		Declined 
+	enum class EDecision : uint8
+	{
+		Unknown,
+		Accepted,
+		Declined
 	};
 
 	UFUNCTION()
@@ -170,4 +177,8 @@ private:
 	bool bFailureLimitReached = false;
 
 	int32 DayIncome = 0;
+
+	// Set by DeliverPill before the order ends, so listeners of OnOrderEnded can read it
+	FPillOutcome LastDeliveredPill;
+	int32 LastDeliveredOrderId = -1;
 };

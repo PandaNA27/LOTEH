@@ -86,4 +86,9 @@ struct FPillOutcome
 	// Amount the customer pays
 	UPROPERTY(BlueprintReadOnly, Category = "Pill")
 	int32 Price = 0;
+
+	// The side effect with the most pieces among the used ingredients (None = no side effect)
+	// A customer reacts to this when the pill is not what they ordered
+	UPROPERTY(BlueprintReadOnly, Category = "Pill")
+	EPillSideEffect DominantSideEffect = EPillSideEffect::None;
 };

@@ -4,6 +4,7 @@
 #include "GameFramework/Actor.h"
 #include "CustomerOrderTypes.h"
 #include "MerchantSubsystem.h" // FMerchantConfig
+#include "PillTypes.h" // EPillSideEffect
 #include "CustomerDirector.generated.h"
 
 class UDataTable;
@@ -41,6 +42,11 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Customer|Setup")
 	TSubclassOf<UUserWidget> DialogueWidgetClass;
+
+	// Reaction lines after a pill is handed over (DialogueLine table)
+	// Rows: React_Correct, React_Wrong, React_Failed, React_<SideEffect> (e.g. React_Nosebleed). Chain more lines with NextLineId
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Customer|Setup")
+	TObjectPtr<UDataTable> ReactionDialogueTable;
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Customer|Setup")
 	int32 MaxFailures = 5;
@@ -119,6 +125,15 @@ protected:
 	UFUNCTION(BlueprintImplementableEvent, Category = "Customer")
 	void OnPaperCraneArrived(const FCustomerOrder& Order);
 
+	// The customer starts reacting to the pill. Blueprint can play an expression / animation
+	// SideEffect is the dominant side effect of the pill (None for a correct or plain wrong pill)
+	UFUNCTION(BlueprintImplementableEvent, Category = "Customer")
+	void OnPillReactionStarted(bool bCorrect, EPillSideEffect SideEffect);
+
+	// The reaction dialogue is over, the customer is about to leave
+	UFUNCTION(BlueprintImplementableEvent, Category = "Customer")
+	void OnPillReactionFinished();
+
 	// Order dialogue is over (accepted or not), Blueprint blends the camera back to the player
 	UFUNCTION(BlueprintImplementableEvent, Category = "Customer")
 	void OnOrderDialogueFinished(bool bAccepted, int32 OrderId);
@@ -131,6 +146,7 @@ private:
 		Ordering,
 		WaitingForPill,
 		Merchant, // Merchant is talking / shop UI is open
+		Reacting, // The customer is reacting to the pill they got
 		Leaving
 	};
 
@@ -166,6 +182,10 @@ private:
 	UFUNCTION()
 	void HandleRefuseDialogueEnded();
 
+	// The reaction dialogue is over, now the customer leaves
+	UFUNCTION()
+	void HandleReactionDialogueEnded();
+
 	// The merchant visit is over (player confirmed), let him walk out
 	UFUNCTION()
 	void HandleMerchantVisitFinished();
@@ -184,6 +204,10 @@ private:
 	void StartOrderDialogue();
 	void BeginLeaving(ECustomerLeaveReason Reason);
 	void FinishRefuse();
+
+	// Play the reaction lines for the pill just handed over. False = no reaction (no table / line / dialogue busy)
+	bool StartPillReaction(bool bCorrect, ECustomerLeaveReason LeaveAfter);
+	FName PickReactionLineId(bool bCorrect, const FPillOutcome& Pill) const;
 
 	// Merchant
 	void QueueMerchantVisitIfDue();
@@ -207,6 +231,7 @@ private:
 	bool IsTutorialRunning() const;
 	bool bRefusing = false;
 	bool bGameOver = false;
+	ECustomerLeaveReason PendingLeaveReason = ECustomerLeaveReason::Delivered; // Used after the reaction
 
 	int32 DialogueRetryCount = 0;
 	static constexpr int32 MaxDialogueRetries = 30;
