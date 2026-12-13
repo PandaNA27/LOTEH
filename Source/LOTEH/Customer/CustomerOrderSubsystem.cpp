@@ -74,6 +74,8 @@ void UCustomerOrderSubsystem::ResetOrderState()
 	NextOrderId = 1;
 	FailureCount = 0;
 	bFailureLimitReached = false;
+	LastDeliveredPill = FPillOutcome();
+	LastDeliveredOrderId = -1;
 }
 
 const FCustomerOrderDef* UCustomerOrderSubsystem::FindDef(FName DefId) const
@@ -342,6 +344,10 @@ bool UCustomerOrderSubsystem::DeliverPill(int32 OrderId, const FPillOutcome& Pil
 
 	OutReason = bCorrect ? EOrderEndReason::Delivered : EOrderEndReason::WrongPill;
 	OutPayment = FMath::Max(0, Pill.Price); // Customer pays for the pill actually given
+
+	// Remember the pill first: OnOrderEnded listeners (the customer reaction) read it
+	LastDeliveredPill = Pill;
+	LastDeliveredOrderId = OrderId;
 
 	EndOrder(OrderId, OutReason, OutPayment); // Found is invalid after this
 	return true;

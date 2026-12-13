@@ -84,6 +84,7 @@ void ACustomerDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		if (UDialogueSubsystem* Dialogue = GI->GetSubsystem<UDialogueSubsystem>())
 		{
 			Dialogue->OnDialogueEnded.RemoveDynamic(this, &ACustomerDirector::HandleRefuseDialogueEnded);
+			Dialogue->OnDialogueEnded.RemoveDynamic(this, &ACustomerDirector::HandleReactionDialogueEnded);
 		}
 	}
 
@@ -173,6 +174,14 @@ void ACustomerDirector::HandleShopClosed()
 	VisitState = EVisitState::None;
 	CurrentVisit = FCustomerVisit();
 	bRefusing = false;
+
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UDialogueSubsystem* Dialogue = GI->GetSubsystem<UDialogueSubsystem>())
+		{
+			Dialogue->OnDialogueEnded.RemoveDynamic(this, &ACustomerDirector::HandleReactionDialogueEnded);
+		}
+	}
 
 	if (OrderSubsystem)
 	{
@@ -579,6 +588,15 @@ void ACustomerDirector::HandleOrderEnded(const FCustomerOrder& Order, EOrderEndR
 		Leave = ECustomerLeaveReason::Abandoned;
 		break;
 	}
+
+	// A pill was handed over: the customer reacts first, then leaves
+	if (Reason == EOrderEndReason::Delivered || Reason == EOrderEndReason::WrongPill)
+	{
+		if (StartPillReaction(Reason == EOrderEndReason::Delivered, Leave))
+		{
+			return;
+		}
+	}
 	BeginLeaving(Leave);
 }
 
@@ -623,6 +641,88 @@ void ACustomerDirector::NotifyCustomerLeft()
 	{
 		GetWorldTimerManager().SetTimer(NextVisitHandle, this, &ACustomerDirector::TryStartNextVisit, FMath::Max(0.1f, AfterHoursNextVisitDelay), false);
 	}
+}
+
+// =====================================================================
+// Reaction to the pill
+// =====================================================================
+FName ACustomerDirector::PickReactionLineId(bool bCorrect, const FPillOutcome& Pill) const
+{
+	if (bCorrect)
+	{
+		return FName(TEXT("React_Correct"));
+	}
+
+	// A failed pill has its own reaction
+	if (Pill.OutcomeType == EPillOutcomeType::FailedPill)
+	{
+		return FName(TEXT("React_Failed"));
+	}
+
+	// Otherwise react to the dominant side effect, e.g. React_Nosebleed
+	if (Pill.DominantSideEffect != EPillSideEffect::None)
+	{
+		const UEnum* Enum = StaticEnum<EPillSideEffect>();
+		const FString EffectName = Enum ? Enum->GetNameStringByValue(static_cast<int64>(Pill.DominantSideEffect)) : FString();
+		const FName EffectLine(*(FString(TEXT("React_")) + EffectName));
+
+		// A missing row falls back to the generic line
+		if (!EffectName.IsEmpty() && ReactionDialogueTable && ReactionDialogueTable->GetRowMap().Contains(EffectLine))
+		{
+			return EffectLine;
+		}
+	}
+
+	// Wrong pill without any side effect
+	return FName(TEXT("React_Wrong"));
+}
+
+bool ACustomerDirector::StartPillReaction(bool bCorrect, ECustomerLeaveReason LeaveAfter)
+{
+	UGameInstance* GI = GetGameInstance();
+	UDialogueSubsystem* Dialogue = GI ? GI->GetSubsystem<UDialogueSubsystem>() : nullptr;
+	if (!Dialogue || !ReactionDialogueTable || !OrderSubsystem || Dialogue->IsDialogueActive())
+	{
+		return false;
+	}
+
+	const FPillOutcome Pill = OrderSubsystem->GetLastDeliveredPill();
+	const FName LineId = PickReactionLineId(bCorrect, Pill);
+
+	// Set before starting, the dialogue may end right away
+	PendingLeaveReason = LeaveAfter;
+	VisitState = EVisitState::Reacting;
+
+	Dialogue->OnDialogueEnded.AddUniqueDynamic(this, &ACustomerDirector::HandleReactionDialogueEnded);
+	if (!Dialogue->StartDialogue(ReactionDialogueTable, LineId, DialogueWidgetClass, true))
+	{
+		// No such line: skip the reaction, the caller makes the customer leave
+		Dialogue->OnDialogueEnded.RemoveDynamic(this, &ACustomerDirector::HandleReactionDialogueEnded);
+		VisitState = EVisitState::WaitingForPill;
+		return false;
+	}
+
+	OnPillReactionStarted(bCorrect, bCorrect ? EPillSideEffect::None : Pill.DominantSideEffect);
+	return true;
+}
+
+void ACustomerDirector::HandleReactionDialogueEnded()
+{
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UDialogueSubsystem* Dialogue = GI->GetSubsystem<UDialogueSubsystem>())
+		{
+			Dialogue->OnDialogueEnded.RemoveDynamic(this, &ACustomerDirector::HandleReactionDialogueEnded);
+		}
+	}
+
+	if (!bHasVisit || VisitState != EVisitState::Reacting)
+	{
+		return;
+	}
+
+	OnPillReactionFinished();
+	BeginLeaving(PendingLeaveReason);
 }
 
 // =====================================================================
