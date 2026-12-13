@@ -166,13 +166,31 @@ void UCraftingComponent::HandleStateFinished()
 			bFailed = Furnace->DidFail();
 			FireLevel = Furnace->GetDominantFireLevel();
 		}
+
+		// Tutorial: a wrong heat level counts as a failed try, but never uses up attempts
+		bool bWrongHeat = false;
+		if (ForcedRecipe && !bFailed && FireLevel != ForcedRecipe->RequiredFireLevel)
+		{
+			bFailed = true;
+			bWrongHeat = true;
+		}
+
 		bFurnaceFailed = bFailed;
 
 		if (bFailed)
 		{
-			FurnaceAttemptsUsed++;
+			if (!ForcedRecipe)
+			{
+				FurnaceAttemptsUsed++;
+			}
 			const int32 MaxAttempts = TuningData ? TuningData->FurnaceMaxAttempts : 3;
-			const bool bOut = MaxAttempts > 0 && FurnaceAttemptsUsed >= MaxAttempts;
+			// With a forced recipe the player can retry forever
+			const bool bOut = !ForcedRecipe && MaxAttempts > 0 && FurnaceAttemptsUsed >= MaxAttempts;
+
+			if (bWrongHeat)
+			{
+				OnFurnaceWrongHeat.Broadcast(ForcedRecipe->RequiredFireLevel);
+			}
 
 			if (!bOut)
 			{

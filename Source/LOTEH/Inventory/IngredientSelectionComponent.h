@@ -7,10 +7,12 @@
 #include "IngredientSelectionComponent.generated.h"
 
 class UPlayerInventoryComponent;
+class UPillRecipeData;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnSelectionChanged);
 //DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSelectionConfirmed, const TMap<FName, int32>&, ConfirmedIngredients);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnSelectionConfirmed, TArray<FName>, ConfirmedIngredients);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnConfirmRejected);
 
 UCLASS(ClassGroup = (Custom), meta = (BlueprintSpawnableComponent))
 class LOTEH_API UIngredientSelectionComponent : public UActorComponent
@@ -102,6 +104,23 @@ public:
 	UFUNCTION(BlueprintCallable)
 	void ClearConfirmedCraftingIngredients();
 
+	// Tutorial only: set a recipe to force the player to pick exactly its ingredients. Pass nullptr to turn it off.
+	UFUNCTION(BlueprintCallable, Category = "Selection")
+	void SetRequiredRecipe(UPillRecipeData* Recipe) { RequiredRecipe = Recipe; }
+
+	// True if inventory + pending picks are exactly what the recipe needs
+	UFUNCTION(BlueprintPure, Category = "Selection")
+	bool DoesSelectionMatchRecipe(const UPillRecipeData* Recipe) const;
+
+	// For Proceed Button Used: Only checks the ingredient, without consuming anything else
+	// true = proceed, return false = ingredients not matching
+	UFUNCTION(BlueprintCallable, Category = "Selection")
+	bool CheckRequiredRecipe();
+
+	// Fired when Proceed is refused because the ingredients are wrong
+	UPROPERTY(BlueprintAssignable)
+	FOnConfirmRejected OnConfirmRejected;
+
 private:
 	bool IsTypeInUse(FName IngredientID) const;
 	UPROPERTY()
@@ -127,4 +146,7 @@ private:
 
 	// Apply pending changes to the inventory
 	void CommitPendingToInventory();
+
+	UPROPERTY()
+	UPillRecipeData* RequiredRecipe = nullptr;
 };

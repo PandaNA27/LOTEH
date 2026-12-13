@@ -49,6 +49,7 @@ enum class EPillSideEffect : uint8
 	LiverFailure,
 	Flavour, // Only changes the flavour, does NOT trigger a mystery pill
 	Indigestion,
+	Hypergranulation
 };
 
 USTRUCT(BlueprintType)
