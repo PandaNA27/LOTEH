@@ -203,10 +203,6 @@ void AOperationManager::ForceCloseShop(bool bBroadcastDayEnded)
 	}
 
 	OnShopClosed.Broadcast();
-	if (bBroadcastDayEnded)
-	{
-		OnBusinessDayEnded.Broadcast();
-	}
 
 	// Completes the last tutorial step "close shop" (this finishes the tutorial and schedules the outro)
 	if (UTutorialManagerSubsystem* Tutorial = GetTutorial())
