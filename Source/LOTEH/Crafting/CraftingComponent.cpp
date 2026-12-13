@@ -189,7 +189,8 @@ void UCraftingComponent::HandleStateFinished()
 
 			if (bWrongHeat)
 			{
-				OnFurnaceWrongHeat.Broadcast(ForcedRecipe->RequiredFireLevel);
+				// Tell Blueprint what the recipe needs and what the player actually did
+				OnFurnaceWrongHeat.Broadcast(ForcedRecipe->RequiredFireLevel, FireLevel);
 			}
 
 			if (!bOut)
