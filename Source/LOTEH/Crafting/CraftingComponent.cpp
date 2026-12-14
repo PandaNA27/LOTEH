@@ -11,6 +11,7 @@
 #include "PillRecipeResolver.h"
 #include "ItemData.h"
 #include "PillRecipeData.h"
+#include "OperationManager.h"
 
 UCraftingComponent::UCraftingComponent()
 {
@@ -297,6 +298,17 @@ void UCraftingComponent::ResolveCraftResult(bool bFailed, EFireLevel FireLevel)
 
 	// Call the Resolver to get the pill
 	LastOutcome = UPillRecipeResolver::ResolvePillOutcome(CurrentIngredients, IngredientDatabase, KnownRecipes, FireLevel, bFailed,	StaffFeeRate);
+
+	// Count this pill for the end-of-day report (failed pills are not counted)
+	if (LastOutcome.OutcomeType != EPillOutcomeType::FailedPill)
+	{
+		// The level may not have an OperationManager, so check it first
+		AOperationManager* OperationManager = AOperationManager::Get(this);
+		if (OperationManager)
+		{
+			OperationManager->RecordPillMade();
+		}
+	}
 
 	// Log for easy testing
 	UE_LOG(LogTemp, Log, TEXT("Pill resolved: %s | %s | Fire=%s | Failed=%d | Mismatch=%d | Side=%s | Grade=%s | Price=%d"),

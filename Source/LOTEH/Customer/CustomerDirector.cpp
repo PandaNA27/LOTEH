@@ -226,6 +226,9 @@ void ACustomerDirector::HandleTimeChanged(float NewHour)
 	{
 		return;
 	}
+
+	// The merchant may become due while the clock runs (after enough customers)
+	QueueMerchantVisitIfDue();
 	TryStartNextVisit();
 }
 
@@ -800,15 +803,27 @@ void ACustomerDirector::QueueMerchantVisitIfDue()
 	// Endless mode only: the tutorial map has no merchant visits
 	if (!MerchantSubsystem || !OperationManagerRef || !TimeManagerRef || OperationManagerRef->bIsTutorialStage)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("[Director] Merchant skipped: subsystem=%d opManager=%d timeManager=%d tutorialStage=%d"),
+			MerchantSubsystem ? 1 : 0, OperationManagerRef ? 1 : 0, TimeManagerRef ? 1 : 0,
+			(OperationManagerRef && OperationManagerRef->bIsTutorialStage) ? 1 : 0);
 		return;
 	}
 
 	// The subsystem decides by day: first visit day, then every 3 (friendly) / 5 (not friendly) days
 	const int32 Day = TimeManagerRef->GetCurrentDay();
-	if (!MerchantSubsystem->ConsumeMerchantVisitForDay(Day))
+
+	// Not yet: wait until enough customers came today (the day is not used up, we ask again later)
+	if (!OperationManagerRef->IsAfterHours() && FillerCountToday < MerchantAfterFillerCount)
 	{
 		return;
 	}
+
+	if (!MerchantSubsystem->ConsumeMerchantVisitForDay(Day))
+	{
+		// UE_LOG(LogTemp, Warning, TEXT("[Director] Merchant not due: day=%d nextVisitDay=%d"), Day, MerchantSubsystem->GetNextVisitDay());
+		return;
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[Director] Merchant queued: day=%d arrivalHour=%.2f fillersToday=%d"), Day, MerchantSubsystem->GetArrivalHour(), FillerCountToday);
 
 	FCustomerVisit Visit;
 	Visit.Kind = ECustomerVisitKind::Merchant;

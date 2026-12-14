@@ -12,7 +12,8 @@ enum class ELotehBGM : uint8
 	None            UMETA(DisplayName = "None"),
 	ShopMorning     UMETA(DisplayName = "Shop - Morning"),
 	ShopNoon        UMETA(DisplayName = "Shop - Noon"),
-	ShopAfternoon   UMETA(DisplayName = "Shop - Afternoon")
+	ShopAfternoon   UMETA(DisplayName = "Shop - Afternoon"),
+	Wind
 };
 
 UENUM(BlueprintType)

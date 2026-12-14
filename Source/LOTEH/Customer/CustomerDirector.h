@@ -59,6 +59,11 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Customer|Merchant")
 	FMerchantConfig MerchantConfig;
 
+	// On a visit day the merchant comes only after this many random customers were served that day
+	// (1 = he is the second visitor, 0 = he comes first). After closing time he comes anyway
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Customer|Merchant", meta = (ClampMin = "0"))
+	int32 MerchantAfterFillerCount = 1;
+
 	// ---------- Pacing (game hours) ----------
 	// Game hours after the shop opens before the first customer, keep it short so the player knows what to do
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Customer|Pacing", meta = (ClampMin = "0.0"))

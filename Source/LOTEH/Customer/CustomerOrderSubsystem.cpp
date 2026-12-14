@@ -349,6 +349,13 @@ bool UCustomerOrderSubsystem::DeliverPill(int32 OrderId, const FPillOutcome& Pil
 	LastDeliveredPill = Pill;
 	LastDeliveredOrderId = OrderId;
 
+	// Record the sale: updates today's report AND pays spirit stones into the wallet
+	AOperationManager* OperationManager = GetOperationManager();
+	if (OperationManager)
+	{
+		OperationManager->RecordPillSale(Pill.MatchedRecipeID, Pill.DisplayName, OutPayment);
+	}
+
 	EndOrder(OrderId, OutReason, OutPayment); // Found is invalid after this
 	return true;
 }
