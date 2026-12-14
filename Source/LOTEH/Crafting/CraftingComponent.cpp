@@ -11,6 +11,7 @@
 #include "PillRecipeResolver.h"
 #include "ItemData.h"
 #include "PillRecipeData.h"
+#include "OperationManager.h"
 
 UCraftingComponent::UCraftingComponent()
 {
@@ -166,13 +167,32 @@ void UCraftingComponent::HandleStateFinished()
 			bFailed = Furnace->DidFail();
 			FireLevel = Furnace->GetDominantFireLevel();
 		}
+
+		// Tutorial: a wrong heat level counts as a failed try, but never uses up attempts
+		bool bWrongHeat = false;
+		if (ForcedRecipe && !bFailed && FireLevel != ForcedRecipe->RequiredFireLevel)
+		{
+			bFailed = true;
+			bWrongHeat = true;
+		}
+
 		bFurnaceFailed = bFailed;
 
 		if (bFailed)
 		{
-			FurnaceAttemptsUsed++;
+			if (!ForcedRecipe)
+			{
+				FurnaceAttemptsUsed++;
+			}
 			const int32 MaxAttempts = TuningData ? TuningData->FurnaceMaxAttempts : 3;
-			const bool bOut = MaxAttempts > 0 && FurnaceAttemptsUsed >= MaxAttempts;
+			// With a forced recipe the player can retry forever
+			const bool bOut = !ForcedRecipe && MaxAttempts > 0 && FurnaceAttemptsUsed >= MaxAttempts;
+
+			if (bWrongHeat)
+			{
+				// Tell Blueprint what the recipe needs and what the player actually did
+				OnFurnaceWrongHeat.Broadcast(ForcedRecipe->RequiredFireLevel, FireLevel);
+			}
 
 			if (!bOut)
 			{
@@ -278,6 +298,17 @@ void UCraftingComponent::ResolveCraftResult(bool bFailed, EFireLevel FireLevel)
 
 	// Call the Resolver to get the pill
 	LastOutcome = UPillRecipeResolver::ResolvePillOutcome(CurrentIngredients, IngredientDatabase, KnownRecipes, FireLevel, bFailed,	StaffFeeRate);
+
+	// Count this pill for the end-of-day report (failed pills are not counted)
+	if (LastOutcome.OutcomeType != EPillOutcomeType::FailedPill)
+	{
+		// The level may not have an OperationManager, so check it first
+		AOperationManager* OperationManager = AOperationManager::Get(this);
+		if (OperationManager)
+		{
+			OperationManager->RecordPillMade();
+		}
+	}
 
 	// Log for easy testing
 	UE_LOG(LogTemp, Log, TEXT("Pill resolved: %s | %s | Fire=%s | Failed=%d | Mismatch=%d | Side=%s | Grade=%s | Price=%d"),

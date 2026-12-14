@@ -100,6 +100,18 @@ struct FDayReport
 	// Total currency after today
 	UPROPERTY(BlueprintReadOnly, Category = "Day Report")
 	int32 SpiritStonesTotal = 0;
+
+	// How many pills the player made today
+	UPROPERTY(BlueprintReadOnly, Category = "Day Report")
+	int32 TotalPillsMade = 0;
+
+	// How many customers were served today
+	UPROPERTY(BlueprintReadOnly, Category = "Day Report")
+	int32 CustomersServed = 0;
+
+	// How many customers were rejected today
+	UPROPERTY(BlueprintReadOnly, Category = "Day Report")
+	int32 CustomersRejected = 0;
 };
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnShopOpened);
@@ -286,6 +298,18 @@ public:
 	UFUNCTION(BlueprintPure, Category = "Shop Operation|Sales")
 	FDayReport GetDayReport() const;
 
+	// Call when the player finishes making a pill
+	UFUNCTION(BlueprintCallable, Category = "Shop Operation|Day Report")
+	void RecordPillMade(int32 Amount = 1);
+
+	// Call when a customer is served successfully
+	UFUNCTION(BlueprintCallable, Category = "Shop Operation|Day Report")
+	void RecordCustomerServed();
+
+	// Call when a customer is rejected
+	UFUNCTION(BlueprintCallable, Category = "Shop Operation|Day Report")
+	void RecordCustomerRejected();
+
 protected:
 	// Change bgm etc. (exclude switching direct light angle -> under time manager)
 	UFUNCTION(BlueprintImplementableEvent, Category = "Shop Operation")
@@ -329,6 +353,13 @@ private:
 	// Today's sales
 	TArray<FSoldPillRecord> TodaySales;
 	int32 TodayEarned = 0;
+
+	int32 TodayPillsMade = 0;
+	int32 TodayCustomersServed = 0;
+	int32 TodayCustomersRejected = 0;
+
+	// Set all of today's numbers back to zero
+	void ResetDayStats();
 
 	void PlayCurrentPhaseBGM();
 	void PlayPhaseChangeSFX();

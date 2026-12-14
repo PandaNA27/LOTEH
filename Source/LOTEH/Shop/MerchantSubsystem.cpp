@@ -5,6 +5,9 @@
 #include "OperationManager.h"
 #include "TimeManager.h"
 #include "PlayerInventoryComponent.h"
+#include "ShopIngredientRegistrySubsystem.h"
+#include "DrawerActor.h"
+#include "StorageComponent.h"
 #include "CraftingComponent.h"
 #include "ItemData.h"
 #include "Blueprint/UserWidget.h"
@@ -22,6 +25,25 @@ namespace
 	const FName Effect_Unfriendly(TEXT("MerchantUnfriendly")); // player was not friendly
 	const FName Effect_Done(TEXT("MerchantDone"));             // "yes, I'm done shopping"
 	const FName Effect_ShopAgain(TEXT("MerchantShopAgain"));   // "wait, let me look again"
+
+	// The drawer that holds this ingredient (bought goods go straight into it). Null if there is none
+	UStorageComponent* FindDrawerStorage(UGameInstance* GI, FName ItemID)
+	{
+		UShopIngredientRegistrySubsystem* Registry = GI ? GI->GetSubsystem<UShopIngredientRegistrySubsystem>() : nullptr;
+		ADrawerActor* Drawer = Registry ? Registry->GetDrawerForIngredient(ItemID) : nullptr;
+		return Drawer ? Drawer->GetStorageComponent() : nullptr;
+	}
+
+	// How many more pieces the drawer can take (one stack of the drawer's slot)
+	int32 GetDrawerSpace(UGameInstance* GI, FName ItemID)
+	{
+		const UStorageComponent* Storage = FindDrawerStorage(GI, ItemID);
+		if (!Storage)
+		{
+			return 0;
+		}
+		return FMath::Max(0, FStorageSlot().MaxStack - Storage->GetItemQuantity(ItemID));
+	}
 }
 
 // =====================================================================
@@ -31,8 +53,10 @@ void UMerchantSubsystem::InitMerchant(const FMerchantConfig& InConfig)
 {
 	Config = InConfig;
 
-	// Only the first init sets the schedule, so a level reload does not reset it
-	if (!bScheduleInitialised)
+	// Only the first init sets the schedule, so a level reload does not reset it.
+	// Until the first visit happened we take First Visit Day again, so the real map's value
+	// wins over the tutorial map's director that initialised the subsystem first
+	if (!bScheduleInitialised || (VisitCount == 0 && ScheduledDay < 0))
 	{
 		bScheduleInitialised = true;
 		NextVisitDay = Config.FirstVisitDay;
@@ -253,15 +277,22 @@ void UMerchantSubsystem::StartWrapUp()
 		return;
 	}
 
+	// Friendly player: normal wrap-up. Unfriendly player: the unfriendly line (falls back to the normal one)
+	FName WrapUpLine = Config.WrapUpLineId;
+	if (!bIsFriendly && !Config.WrapUpLineIdUnfriendly.IsNone())
+	{
+		WrapUpLine = Config.WrapUpLineIdUnfriendly;
+	}
+
 	// No wrap-up line set: leave right away
-	if (Config.WrapUpLineId.IsNone())
+	if (WrapUpLine.IsNone())
 	{
 		FinishVisit();
 		return;
 	}
 
 	Phase = EVisitPhase::WrapUp;
-	PendingLineId = Config.WrapUpLineId;
+	PendingLineId = WrapUpLine;
 	DialogueRetryCount = 0;
 	TryStartVisitDialogue();
 }
@@ -464,6 +495,12 @@ TArray<UItemData*> UMerchantSubsystem::BuildCandidatePool() const
 			continue;
 		}
 
+		// Only ingredients that have a drawer can be bought, the goods go into it
+		if (!FindDrawerStorage(GetGameInstance(), Data->ItemID))
+		{
+			continue;
+		}
+
 		const bool bDuplicate = Pool.ContainsByPredicate([Data](const UItemData* Other) { return Other->ItemID == Data->ItemID; });
 		if (!bDuplicate)
 		{
@@ -564,9 +601,8 @@ int32 UMerchantSubsystem::GetMaxBuyableQuantity(FName ItemID) const
 	}
 
 	// Work in bundles so the result is always a multiple of the buy step
-	// Backpack room is always a finite limit, so it is the starting value
-	const UPlayerInventoryComponent* Inventory = GetPlayerInventory();
-	int32 Bundles = Inventory ? Inventory->GetAddableAmount(ItemID) / Step : 0;
+	// The drawer's free space is always a finite limit, so it is the starting value
+	int32 Bundles = GetDrawerSpace(GetGameInstance(), ItemID) / Step;
 
 	// Pieces left (only limited items are tracked)
 	if (const int32* Remaining = RemainingStock.Find(ItemID))
@@ -587,10 +623,11 @@ int32 UMerchantSubsystem::GetMaxBuyableQuantity(FName ItemID) const
 	return FMath::Max(0, Bundles) * Step;
 }
 
+// "In bag" number of the shop UI = what is in this ingredient's drawer
 int32 UMerchantSubsystem::GetBackpackQuantity(FName ItemID) const
 {
-	const UPlayerInventoryComponent* Inventory = GetPlayerInventory();
-	return Inventory ? Inventory->GetItemQuantity(ItemID) : 0;
+	const UStorageComponent* Storage = FindDrawerStorage(GetGameInstance(), ItemID);
+	return Storage ? Storage->GetItemQuantity(ItemID) : 0;
 }
 
 // =====================================================================
@@ -639,15 +676,20 @@ EMerchantBuyResult UMerchantSubsystem::TryBuy(FName ItemID, int32 Quantity)
 			break;
 		}
 
-		// Inventory check, done BEFORE paying so we never take money for nothing
-		UPlayerInventoryComponent* Inventory = GetPlayerInventory();
-		if (!Inventory || !Inventory->CanAddItem(ItemID, Quantity))
+		// Drawer check, done BEFORE paying so we never take money for nothing
+		// (InventoryFull now means: the drawer is full or this ingredient has no drawer)
+		UStorageComponent* Storage = FindDrawerStorage(GI, ItemID);
+		if (!Storage || GetDrawerSpace(GI, ItemID) < Quantity)
 		{
 			Result = EMerchantBuyResult::InventoryFull;
 			break;
 		}
 
-		Inventory->AddItem(ItemID, Quantity);
+		if (!Storage->AddItem(ItemID, Quantity))
+		{
+			Result = EMerchantBuyResult::InventoryFull;
+			break;
+		}
 		Progression->TrySpendSpiritStones(TotalPrice);
 
 		if (Remaining)

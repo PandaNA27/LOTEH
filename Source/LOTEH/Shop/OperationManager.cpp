@@ -67,8 +67,7 @@ void AOperationManager::BeginPlay()
 	bIsShopOpen = false;
 	bAfterHours = false;
 	PendingCustomerCount = 0;
-	TodaySales.Reset();
-	TodayEarned = 0;
+	ResetDayStats();
 
 	if (TimeManagerRef)
 	{
@@ -306,8 +305,7 @@ void AOperationManager::StartNextDay()
 		return;
 	}
 
-	TodaySales.Reset();
-	TodayEarned = 0;
+	ResetDayStats();
 
 	// Jump to next morning, the clock stays still until the player acts
 	if (TimeManagerRef && PhaseConfigs.Num() > 0)
@@ -389,6 +387,12 @@ FDayReport AOperationManager::GetDayReport() const
 
 	const UProgressionSubsystem* Progression = GetProgression();
 	Report.SpiritStonesTotal = Progression ? Progression->GetSpiritStones() : 0;
+
+	// Copy today's counters into the report
+	Report.TotalPillsMade = TodayPillsMade;
+	Report.CustomersServed = TodayCustomersServed;
+	Report.CustomersRejected = TodayCustomersRejected;
+
 	return Report;
 }
 
@@ -496,4 +500,33 @@ void AOperationManager::PlayPhaseChangeSFX()
 	}
 
 	Audio->PlaySFX2D(PhaseChangeSFX);
+}
+
+void AOperationManager::ResetDayStats()
+{
+	// Clear everything that belongs to "today"
+	TodaySales.Reset();
+	TodayEarned = 0;
+	TodayPillsMade = 0;
+	TodayCustomersServed = 0;
+	TodayCustomersRejected = 0;
+}
+
+void AOperationManager::RecordPillMade(int32 Amount)
+{
+	// Ignore zero or negative numbers
+	if (Amount > 0)
+	{
+		TodayPillsMade += Amount;
+	}
+}
+
+void AOperationManager::RecordCustomerServed()
+{
+	TodayCustomersServed += 1;
+}
+
+void AOperationManager::RecordCustomerRejected()
+{
+	TodayCustomersRejected += 1;
 }

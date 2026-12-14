@@ -74,6 +74,8 @@ void UCustomerOrderSubsystem::ResetOrderState()
 	NextOrderId = 1;
 	FailureCount = 0;
 	bFailureLimitReached = false;
+	LastDeliveredPill = FPillOutcome();
+	LastDeliveredOrderId = -1;
 }
 
 const FCustomerOrderDef* UCustomerOrderSubsystem::FindDef(FName DefId) const
@@ -343,6 +345,17 @@ bool UCustomerOrderSubsystem::DeliverPill(int32 OrderId, const FPillOutcome& Pil
 	OutReason = bCorrect ? EOrderEndReason::Delivered : EOrderEndReason::WrongPill;
 	OutPayment = FMath::Max(0, Pill.Price); // Customer pays for the pill actually given
 
+	// Remember the pill first: OnOrderEnded listeners (the customer reaction) read it
+	LastDeliveredPill = Pill;
+	LastDeliveredOrderId = OrderId;
+
+	// Record the sale: updates today's report AND pays spirit stones into the wallet
+	AOperationManager* OperationManager = GetOperationManager();
+	if (OperationManager)
+	{
+		OperationManager->RecordPillSale(Pill.MatchedRecipeID, Pill.DisplayName, OutPayment);
+	}
+
 	EndOrder(OrderId, OutReason, OutPayment); // Found is invalid after this
 	return true;
 }
@@ -399,14 +412,12 @@ void UCustomerOrderSubsystem::HandleTimeChanged(float NewHour)
 	}
 
 	ATimeManager* TM = CachedTM.Get();
-	AOperationManager* OM = GetOperationManager();
 	if (!TM)
 	{
 		return;
 	}
 
 	const float Now = TM->GetCurrentDay() * 24.0f + NewHour;
-	const bool bHasPhases = OM && OM->PhaseConfigs.Num() > 0;
 
 	TArray<int32> ExpiredIds;
 	for (const FCustomerOrder& Order : ActiveOrders)
@@ -416,8 +427,9 @@ void UCustomerOrderSubsystem::HandleTimeChanged(float NewHour)
 			continue;
 		}
 
-		// Customer waiting at the door: the last session does not expire, wait for delivery or refusal
-		if (Order.OrderId == HeldOrderId && bHasPhases && Order.DueSession == OM->PhaseConfigs.Last().Phase)
+		// A customer waiting at the counter never leaves on their own
+		// The order lasts until the pill is delivered or the player refuses
+		if (Order.OrderId == HeldOrderId)
 		{
 			continue;
 		}

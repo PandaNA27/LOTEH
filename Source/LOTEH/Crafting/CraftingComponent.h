@@ -19,6 +19,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnTablePhaseCompleted);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnIngredientGround, FName, GroundIngredient);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnFurnaceFailed, int32, AttemptsLeft, bool, bOutOfAttempts);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnPillResolved, FPillOutcome, Outcome);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnFurnaceWrongHeat, EFireLevel, RequiredLevel, EFireLevel, ActualLevel);
 
 UCLASS(ClassGroup = (Custom), meta = (BlueprintSpawnableComponent))
 class LOTEH_API UCraftingComponent : public UActorComponent
@@ -75,6 +76,9 @@ private:
 	EFireLevel LastFireLevel = EFireLevel::Invalid;
 
 	void ResolveCraftResult(bool bFailed, EFireLevel FireLevel);
+
+	UPROPERTY()
+	UPillRecipeData* ForcedRecipe = nullptr;
 
 public:
 	UFUNCTION(BlueprintCallable)
@@ -202,4 +206,11 @@ public:
 
 	UPROPERTY(BlueprintAssignable)
 	FOnPillResolved OnPillResolved;
+
+	// Tutorial only: the furnace never gives a final result until the heat matches this recipe. nullptr = off.
+	UFUNCTION(BlueprintCallable, Category = "Crafting")
+	void SetForcedRecipe(UPillRecipeData* Recipe) { ForcedRecipe = Recipe; }
+
+	UPROPERTY(BlueprintAssignable)
+	FOnFurnaceWrongHeat OnFurnaceWrongHeat;
 };

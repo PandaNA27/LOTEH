@@ -55,7 +55,7 @@ void UProgressionSubsystem::GrantStarterRecipes(const TArray<FName>& RecipeIDs)
 
 void UProgressionSubsystem::ResetProgress()
 {
-	SpiritStones = 0;
+	SpiritStones = StartingSpiritStones;
 	UnlockedRecipes.Reset();
 	bStarterRecipesGranted = false;
 	OnSpiritStonesChanged.Broadcast(SpiritStones);

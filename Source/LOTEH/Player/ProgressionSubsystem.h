@@ -56,7 +56,10 @@ public:
 	FOnRecipeUnlocked OnRecipeUnlocked;
 
 private:
-	int32 SpiritStones = 0;
+	// New game starts with this many spirit stones
+	static constexpr int32 StartingSpiritStones = 50;
+	int32 SpiritStones = StartingSpiritStones;
+
 	TSet<FName> UnlockedRecipes;
 	bool bStarterRecipesGranted = false;
 };

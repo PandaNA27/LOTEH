@@ -53,6 +53,10 @@ void ACustomerDirector::BeginPlay()
 		MerchantSubsystem->OnMerchantVisitFinished.AddUniqueDynamic(this, &ACustomerDirector::HandleMerchantVisitFinished);
 	}
 
+	UE_LOG(LogTemp, Warning, TEXT("[Director] Ready. OrderDefTable=%s rows=%d, MaxFillersPerDay=%d"),
+		OrderDefTable ? *OrderDefTable->GetName() : TEXT("NONE (customers cannot be picked!)"),
+		OrderDefTable ? OrderDefTable->GetRowNames().Num() : 0, MaxFillersPerDay);
+
 	OperationManagerRef->OnShopOpened.AddUniqueDynamic(this, &ACustomerDirector::HandleShopOpened);
 	OperationManagerRef->OnShopClosed.AddUniqueDynamic(this, &ACustomerDirector::HandleShopClosed);
 	OperationManagerRef->OnShopPhaseChanged.AddUniqueDynamic(this, &ACustomerDirector::HandlePhaseChanged);
@@ -84,6 +88,7 @@ void ACustomerDirector::EndPlay(const EEndPlayReason::Type EndPlayReason)
 		if (UDialogueSubsystem* Dialogue = GI->GetSubsystem<UDialogueSubsystem>())
 		{
 			Dialogue->OnDialogueEnded.RemoveDynamic(this, &ACustomerDirector::HandleRefuseDialogueEnded);
+			Dialogue->OnDialogueEnded.RemoveDynamic(this, &ACustomerDirector::HandleReactionDialogueEnded);
 		}
 	}
 
@@ -120,14 +125,16 @@ FText ACustomerDirector::GetCurrentCustomerName() const
 // =====================================================================
 void ACustomerDirector::HandleShopOpened()
 {
+	UE_LOG(LogTemp, Warning, TEXT("[Director] Shop opened. TutorialRunning=%d"), IsTutorialRunning() ? 1 : 0);
 	if (IsTutorialRunning() || !OrderSubsystem)
 	{
 		return; // The tutorial is driven by TutorialManager
 	}
 
+	// The first customer comes soon, later ones follow the normal filler interval
 	const float Now = GetNowAbsHour();
-	NextVisitAbsHour = Now + MinGapBetweenCustomersHours; // A short breather for the player
-	ScheduleNextFiller(Now);
+	NextVisitAbsHour = Now + FirstCustomerDelayHours;
+	NextFillerAbsHour = Now + FirstCustomerDelayHours;
 	RefreshQueue();
 }
 
@@ -174,6 +181,14 @@ void ACustomerDirector::HandleShopClosed()
 	CurrentVisit = FCustomerVisit();
 	bRefusing = false;
 
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UDialogueSubsystem* Dialogue = GI->GetSubsystem<UDialogueSubsystem>())
+		{
+			Dialogue->OnDialogueEnded.RemoveDynamic(this, &ACustomerDirector::HandleReactionDialogueEnded);
+		}
+	}
+
 	if (OrderSubsystem)
 	{
 		OrderSubsystem->ClearHeldOrder();
@@ -211,6 +226,9 @@ void ACustomerDirector::HandleTimeChanged(float NewHour)
 	{
 		return;
 	}
+
+	// The merchant may become due while the clock runs (after enough customers)
+	QueueMerchantVisitIfDue();
 	TryStartNextVisit();
 }
 
@@ -362,6 +380,7 @@ void ACustomerDirector::TryStartFiller(float NowAbs)
 	ScheduleNextFiller(NowAbs);
 
 	const FName DefId = OrderSubsystem->PickRandomOrderDef();
+	UE_LOG(LogTemp, Warning, TEXT("[Director] Filler picked def '%s'"), *DefId.ToString());
 	FCustomerOrderDef Def;
 	if (DefId.IsNone() || !OrderSubsystem->GetOrderDef(DefId, Def))
 	{
@@ -579,6 +598,15 @@ void ACustomerDirector::HandleOrderEnded(const FCustomerOrder& Order, EOrderEndR
 		Leave = ECustomerLeaveReason::Abandoned;
 		break;
 	}
+
+	// A pill was handed over: the customer reacts first, then leaves
+	if (Reason == EOrderEndReason::Delivered || Reason == EOrderEndReason::WrongPill)
+	{
+		if (StartPillReaction(Reason == EOrderEndReason::Delivered, Leave))
+		{
+			return;
+		}
+	}
 	BeginLeaving(Leave);
 }
 
@@ -618,11 +646,99 @@ void ACustomerDirector::NotifyCustomerLeft()
 
 	NextVisitAbsHour = GetNowAbsHour() + MinGapBetweenCustomersHours;
 
+	// The next random customer comes a while after this one left, so the player is never rushed
+	if (!OperationManagerRef->IsAfterHours())
+	{
+		ScheduleNextFiller(GetNowAbsHour());
+	}
+
 	// Clock is frozen after closing time, use a real-time timer for the next one
 	if (OperationManagerRef->IsAfterHours())
 	{
 		GetWorldTimerManager().SetTimer(NextVisitHandle, this, &ACustomerDirector::TryStartNextVisit, FMath::Max(0.1f, AfterHoursNextVisitDelay), false);
 	}
+}
+
+// =====================================================================
+// Reaction to the pill
+// =====================================================================
+FName ACustomerDirector::PickReactionLineId(bool bCorrect, const FPillOutcome& Pill) const
+{
+	if (bCorrect)
+	{
+		return FName(TEXT("React_Correct"));
+	}
+
+	// A failed pill has its own reaction
+	if (Pill.OutcomeType == EPillOutcomeType::FailedPill)
+	{
+		return FName(TEXT("React_Failed"));
+	}
+
+	// Otherwise react to the dominant side effect, e.g. React_Nosebleed
+	if (Pill.DominantSideEffect != EPillSideEffect::None)
+	{
+		const UEnum* Enum = StaticEnum<EPillSideEffect>();
+		const FString EffectName = Enum ? Enum->GetNameStringByValue(static_cast<int64>(Pill.DominantSideEffect)) : FString();
+		const FName EffectLine(*(FString(TEXT("React_")) + EffectName));
+
+		// A missing row falls back to the generic line
+		if (!EffectName.IsEmpty() && ReactionDialogueTable && ReactionDialogueTable->GetRowMap().Contains(EffectLine))
+		{
+			return EffectLine;
+		}
+	}
+
+	// Wrong pill without any side effect
+	return FName(TEXT("React_Wrong"));
+}
+
+bool ACustomerDirector::StartPillReaction(bool bCorrect, ECustomerLeaveReason LeaveAfter)
+{
+	UGameInstance* GI = GetGameInstance();
+	UDialogueSubsystem* Dialogue = GI ? GI->GetSubsystem<UDialogueSubsystem>() : nullptr;
+	if (!Dialogue || !ReactionDialogueTable || !OrderSubsystem || Dialogue->IsDialogueActive())
+	{
+		return false;
+	}
+
+	const FPillOutcome Pill = OrderSubsystem->GetLastDeliveredPill();
+	const FName LineId = PickReactionLineId(bCorrect, Pill);
+
+	// Set before starting, the dialogue may end right away
+	PendingLeaveReason = LeaveAfter;
+	VisitState = EVisitState::Reacting;
+
+	Dialogue->OnDialogueEnded.AddUniqueDynamic(this, &ACustomerDirector::HandleReactionDialogueEnded);
+	if (!Dialogue->StartDialogue(ReactionDialogueTable, LineId, DialogueWidgetClass, true))
+	{
+		// No such line: skip the reaction, the caller makes the customer leave
+		Dialogue->OnDialogueEnded.RemoveDynamic(this, &ACustomerDirector::HandleReactionDialogueEnded);
+		VisitState = EVisitState::WaitingForPill;
+		return false;
+	}
+
+	OnPillReactionStarted(bCorrect, bCorrect ? EPillSideEffect::None : Pill.DominantSideEffect);
+	return true;
+}
+
+void ACustomerDirector::HandleReactionDialogueEnded()
+{
+	if (UGameInstance* GI = GetGameInstance())
+	{
+		if (UDialogueSubsystem* Dialogue = GI->GetSubsystem<UDialogueSubsystem>())
+		{
+			Dialogue->OnDialogueEnded.RemoveDynamic(this, &ACustomerDirector::HandleReactionDialogueEnded);
+		}
+	}
+
+	if (!bHasVisit || VisitState != EVisitState::Reacting)
+	{
+		return;
+	}
+
+	OnPillReactionFinished();
+	BeginLeaving(PendingLeaveReason);
 }
 
 // =====================================================================
@@ -687,15 +803,27 @@ void ACustomerDirector::QueueMerchantVisitIfDue()
 	// Endless mode only: the tutorial map has no merchant visits
 	if (!MerchantSubsystem || !OperationManagerRef || !TimeManagerRef || OperationManagerRef->bIsTutorialStage)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("[Director] Merchant skipped: subsystem=%d opManager=%d timeManager=%d tutorialStage=%d"),
+			MerchantSubsystem ? 1 : 0, OperationManagerRef ? 1 : 0, TimeManagerRef ? 1 : 0,
+			(OperationManagerRef && OperationManagerRef->bIsTutorialStage) ? 1 : 0);
 		return;
 	}
 
 	// The subsystem decides by day: first visit day, then every 3 (friendly) / 5 (not friendly) days
 	const int32 Day = TimeManagerRef->GetCurrentDay();
-	if (!MerchantSubsystem->ConsumeMerchantVisitForDay(Day))
+
+	// Not yet: wait until enough customers came today (the day is not used up, we ask again later)
+	if (!OperationManagerRef->IsAfterHours() && FillerCountToday < MerchantAfterFillerCount)
 	{
 		return;
 	}
+
+	if (!MerchantSubsystem->ConsumeMerchantVisitForDay(Day))
+	{
+		// UE_LOG(LogTemp, Warning, TEXT("[Director] Merchant not due: day=%d nextVisitDay=%d"), Day, MerchantSubsystem->GetNextVisitDay());
+		return;
+	}
+	UE_LOG(LogTemp, Warning, TEXT("[Director] Merchant queued: day=%d arrivalHour=%.2f fillersToday=%d"), Day, MerchantSubsystem->GetArrivalHour(), FillerCountToday);
 
 	FCustomerVisit Visit;
 	Visit.Kind = ECustomerVisitKind::Merchant;
@@ -738,6 +866,20 @@ bool ACustomerDirector::IsTutorialRunning() const
 	const UGameInstance* GI = GetGameInstance();
 	const UTutorialManagerSubsystem* Tutorial = GI ? GI->GetSubsystem<UTutorialManagerSubsystem>() : nullptr;
 	return Tutorial && Tutorial->IsTutorialActive();
+}
+
+void ACustomerDirector::DebugPrintState()
+{
+	const float Now = GetNowAbsHour();
+	UE_LOG(LogTemp, Warning, TEXT("[Director] STATE: gameOver=%d tutorialRunning=%d hasVisit=%d visitState=%d queue=%d"),
+		bGameOver ? 1 : 0, IsTutorialRunning() ? 1 : 0, bHasVisit ? 1 : 0, static_cast<int32>(VisitState), VisitQueue.Num());
+	UE_LOG(LogTemp, Warning, TEXT("[Director] STATE: now=%.2f nextVisit=%.2f nextFiller=%.2f fillersToday=%d/%d"),
+		Now, NextVisitAbsHour, NextFillerAbsHour, FillerCountToday, MaxFillersPerDay);
+	if (OperationManagerRef)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Director] STATE: shopOpen=%d afterHours=%d canReceiveOrders=%d"),
+			OperationManagerRef->IsShopOpen() ? 1 : 0, OperationManagerRef->IsAfterHours() ? 1 : 0, OperationManagerRef->CanReceiveCustomerOrders() ? 1 : 0);
+	}
 }
 
 bool ACustomerDirector::IsTutorialStage() const

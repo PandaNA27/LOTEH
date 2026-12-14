@@ -32,6 +32,10 @@ struct FMerchantConfig
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Merchant|Dialogue")
 	FName WrapUpLineId;
 
+	// Same as WrapUpLineId, but used when the player was NOT friendly to him. Empty = reuse WrapUpLineId
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Merchant|Dialogue")
+	FName WrapUpLineIdUnfriendly;
+
 	// How many different ingredients he brings each visit, picked at random from the ingredient ItemData
 	// (the list on the player's CraftingComponent -> IngredientAssets, nothing to fill in here)
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Merchant|Shop", meta = (ClampMin = "1"))
