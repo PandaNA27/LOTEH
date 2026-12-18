@@ -98,6 +98,9 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "Tutorial")
 	void StartTutorial();
 
+	UFUNCTION(BlueprintCallable, Category = "Tutorial")
+	void ResetTutorialState();
+
 	UFUNCTION(BlueprintPure, Category = "Tutorial")
 	bool IsTutorialActive() const { return bActive; }
 

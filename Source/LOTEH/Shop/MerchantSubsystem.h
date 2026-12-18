@@ -85,8 +85,7 @@ DECLARE_DYNAMIC_MULTICAST_DELEGATE_ThreeParams(FOnMerchantPurchase, FName, ItemI
 
 // Merchant (panda): visit schedule, friendliness, visit flow and the buying logic
 //
-// Visit flow: arrives -> greeting dialogue -> shop UI (until Back / Esc) -> short delay
-//             -> "done shopping?" dialogue -> leaves (or back to the shop UI if the player says not yet)
+// Visit flow: arrives -> greeting dialogue -> shop UI (until Back / Esc) -> short delay -> "done shopping?" dialogue -> leaves (or back to the shop UI if the player says not yet)
 UCLASS()
 class LOTEH_API UMerchantSubsystem : public UGameInstanceSubsystem
 {

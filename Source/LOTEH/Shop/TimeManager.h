@@ -50,6 +50,7 @@ public:
 	UPROPERTY(BlueprintAssignable, Category = "Time Of a Day|Events")
 	FOnTimeChanged OnTimeChanged;
 
+
 	UPROPERTY(BlueprintAssignable, Category = "Time Of a Day|Events")
 	FOnNewDayStarted OnNewDayStarted;
 

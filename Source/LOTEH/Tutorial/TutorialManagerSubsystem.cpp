@@ -393,3 +393,37 @@ void UTutorialManagerSubsystem::FinishOutro()
 	bOutroPending = false;
 	OnTutorialOutroFinished.Broadcast();
 }
+
+void UTutorialManagerSubsystem::ResetTutorialState()
+{
+	// 1. Stop every timer that may still be waiting (intro / step outro / final outro)
+	if (UWorld* World = GetWorld())
+	{
+		World->GetTimerManager().ClearTimer(IntroDelayHandle);
+		World->GetTimerManager().ClearTimer(StepOutroHandle);
+		World->GetTimerManager().ClearTimer(OutroDelayHandle);
+	}
+
+	// 2. Stop listening to the dialogue system (StartTutorial will bind again)
+	if (UDialogueSubsystem* Dialogue = UDialogueSubsystem::Get(this))
+	{
+		Dialogue->OnDialogueEnded.RemoveDynamic(this, &UTutorialManagerSubsystem::HandleDialogueEnded);
+	}
+
+	// 3. Set every flag back to its starting value
+	bTutorialCompleted = false;
+	bActive = false;
+	bAcceptingActions = false;
+	bPlayingIntro = false;
+	bPlayingStepOutro = false;
+	bOutroPending = false;
+	bOutroPlaying = false;
+	bMovementUnlocked = false;
+
+	CurrentStepIndex = 0;
+	CurrentProgress = 0.0f;
+
+	// 4. Forget the loaded steps and the latched actions
+	Steps.Reset();
+	LatchedActions.Reset();
+}
