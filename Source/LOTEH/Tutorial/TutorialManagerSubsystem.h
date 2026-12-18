@@ -35,6 +35,9 @@ struct FTutorialStep : public FTableRowBase // One row of the tutorial steps tab
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	float RequiredAmount = 0.0f;
 
+	UPROPERTY(EditAnywhere, BlueprintReadOnly)
+	bool bLatchAction = false;
+
 	// Tick = unlock free movement / look when this step begins (stays unlocked afterwards)
 	UPROPERTY(EditAnywhere, BlueprintReadOnly)
 	bool bUnlockMovement = false;
@@ -202,4 +205,6 @@ private:
 
 	// Delay so a menu that just closed can finish resetting the input mode
 	float IntroDelay = 0.4f;
+
+	TSet<FName> LatchedActions;
 };

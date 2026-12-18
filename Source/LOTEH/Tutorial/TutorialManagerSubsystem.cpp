@@ -58,6 +58,8 @@ void UTutorialManagerSubsystem::StartTutorial()
 	bOutroPending = false;
 	bOutroPlaying = false;
 
+	LatchedActions.Reset();
+
 	// Lock movement / look when the tutorial starts; a step with bUnlockMovement unlocks it
 	bMovementUnlocked = false;
 	OnFreeControlChanged.Broadcast(false);
@@ -164,6 +166,13 @@ void UTutorialManagerSubsystem::BeginWaitingForAction()
 
 	bAcceptingActions = true;
 
+	if (!Step.RequiredActionID.IsNone() && LatchedActions.Contains(Step.RequiredActionID))
+	{
+		LatchedActions.Remove(Step.RequiredActionID);
+		AdvanceStep();
+		return;
+	}
+
 	OnTutorialStepReady.Broadcast(Step.StepID);
 	OnTutorialStepChanged.Broadcast(Step.StepText); //HUD hint shows only now
 
@@ -234,13 +243,25 @@ void UTutorialManagerSubsystem::NotifyAction(FName ActionID)
 {
 	UE_LOG(LogTemp, Warning, TEXT("[Tutorial] NotifyAction %s | bActive=%d Accepting=%d"), *ActionID.ToString(), bActive, bAcceptingActions);
 
-	// Ignore any action received during dialogue
-	if (!bActive || !bAcceptingActions || !Steps.IsValidIndex(CurrentStepIndex))
+	if (!bActive || !Steps.IsValidIndex(CurrentStepIndex))
+	{
 		return;
+	}
 
-	if (Steps[CurrentStepIndex].RequiredActionID == ActionID)
+	if (bAcceptingActions && Steps[CurrentStepIndex].RequiredActionID == ActionID)
 	{
 		AdvanceStep();
+		return;
+	}
+
+	for (int32 i = CurrentStepIndex; i < Steps.Num(); i++)
+	{
+		if (Steps[i].RequiredActionID == ActionID && Steps[i].bLatchAction)
+		{
+			LatchedActions.Add(ActionID);
+			UE_LOG(LogTemp, Warning, TEXT("[Tutorial] Latched action %s for step %d"), *ActionID.ToString(), i);
+			break;
+		}
 	}
 }
 
