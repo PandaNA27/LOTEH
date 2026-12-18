@@ -134,7 +134,12 @@ void ACustomerDirector::HandleShopOpened()
 	// The first customer comes soon, later ones follow the normal filler interval
 	const float Now = GetNowAbsHour();
 	NextVisitAbsHour = Now + FirstCustomerDelayHours;
-	NextFillerAbsHour = Now + FirstCustomerDelayHours;
+
+	// The first random customer needs no Min/Max wait: it is allowed as soon as the
+	// short first delay above has passed. Later customers use the game-time wait
+	bFillerWaiting = false;
+	bFillerDue = true;
+
 	RefreshQueue();
 }
 
@@ -145,8 +150,19 @@ void ACustomerDirector::HandlePhaseChanged(EShopPhase NewPhase)
 		return;
 	}
 
+	// New phase: the phase customer counter starts again from 0
+	FillerCountThisPhase = 0;
+
 	// New session: queue the newly due fixed customers
 	RefreshQueue();
+
+	// The previous phase may have used up its customers, so nobody is on the way.
+	// If the counter is empty and no customer is allowed yet, start the wait for the next one.
+	// (When the shop has just opened, bFillerDue is already true, so this is skipped)
+	if (!bHasVisit && !bFillerDue)
+	{
+		ScheduleNextCustomerSoon();
+	}
 }
 
 void ACustomerDirector::HandleClosingTime()
@@ -156,7 +172,10 @@ void ACustomerDirector::HandleClosingTime()
 		return;
 	}
 
-	// Closing time: no more fillers
+	// Closing time: no more random customers, cancel the wait
+	bFillerWaiting = false;
+	bFillerDue = false;
+
 	// already-due fixed customers still come in one by one
 	if (!bHasVisit)
 	{
@@ -174,6 +193,8 @@ void ACustomerDirector::HandleShopClosed()
 
 	GetWorldTimerManager().ClearTimer(NextVisitHandle);
 	GetWorldTimerManager().ClearTimer(DialogueRetryHandle);
+	bFillerWaiting = false;
+	bFillerDue = false;
 
 	VisitQueue.Reset();
 	bHasVisit = false;
@@ -198,6 +219,7 @@ void ACustomerDirector::HandleShopClosed()
 void ACustomerDirector::HandleNewDayStarted(int32 NewDay)
 {
 	FillerCountToday = 0;
+	FillerCountThisPhase = 0;
 
 	// New day: the day income starts from 0 again
 	if (OrderSubsystem)
@@ -210,6 +232,8 @@ void ACustomerDirector::HandleFailureLimitReached()
 {
 	// Bad ending: no more customers, the clock stops. Blueprint shows the game over screen
 	bGameOver = true;
+	bFillerDue = false;
+	bFillerWaiting = false;
 	GetWorldTimerManager().ClearTimer(NextVisitHandle);
 	GetWorldTimerManager().ClearTimer(DialogueRetryHandle);
 	VisitQueue.Reset();
@@ -229,6 +253,10 @@ void ACustomerDirector::HandleTimeChanged(float NewHour)
 
 	// The merchant may become due while the clock runs (after enough customers)
 	QueueMerchantVisitIfDue();
+
+	// The game-time wait for the next random customer may be over now
+	UpdateFillerWait();
+
 	TryStartNextVisit();
 }
 
@@ -358,40 +386,146 @@ void ACustomerDirector::TryStartNextVisit()
 	TryStartFiller(Now);
 }
 
-void ACustomerDirector::ScheduleNextFiller(float NowAbs)
+void ACustomerDirector::ScheduleNextCustomerSoon()
 {
-	const float Multiplier = FMath::Max(0.1f, OperationManagerRef ? OperationManagerRef->GetCurrentPhaseConfig().CustomerFrequencyMultiplier : 1.0f);
-	const float MaxInterval = FMath::Max(FillerMinIntervalHours, FillerMaxIntervalHours);
-	NextFillerAbsHour = NowAbs + FMath::FRandRange(FillerMinIntervalHours, MaxInterval) / Multiplier;
+	// Wrong moment: the shop is closed / after closing time / game over / tutorial
+	if (bGameOver || IsTutorialRunning() || !OperationManagerRef || !OperationManagerRef->IsShopOpen() || OperationManagerRef->IsAfterHours())
+	{
+		return;
+	}
+
+	// Someone is still at the counter. This function is called again when they leave
+	if (bHasVisit)
+	{
+		return;
+	}
+
+	// Today's random customer limit is used up
+	if (IsDailyFillerCapReached())
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[Director] No more random customers today: daily cap %d/%d reached (raise MaxFillersPerDay if later phases stay empty)"),
+			FillerCountToday, MaxFillersPerDay);
+		return;
+	}
+
+	// The settings of the phase we are in now (Morning / Noon / Afternoon)
+	const FShopPhaseConfig Phase = OperationManagerRef->GetCurrentPhaseConfig();
+
+	// This phase already had all its random customers.
+	// When the next phase starts, HandlePhaseChanged calls this function again
+	if (FillerCountThisPhase >= Phase.MaxRandomCustomersInPhase)
+	{
+		return;
+	}
+
+	// A wait is already running: keep it, do not restart it
+	// (otherwise calling this twice would push the arrival time back)
+	if (bFillerWaiting)
+	{
+		return;
+	}
+
+	// While we wait, a random customer must not come
+	bFillerDue = false;
+
+	// Pick a random wait for this phase from the Min/Max values.
+	// A busy phase uses short values, a quiet phase uses long values
+	const float MaxDelay = FMath::Max(Phase.NextCustomerMinDelaySeconds, Phase.NextCustomerMaxDelaySeconds);
+	const float DelaySeconds = FMath::Max(0.1f, FMath::FRandRange(Phase.NextCustomerMinDelaySeconds, MaxDelay));
+
+	// Convert to GAME hours: the seconds are "seconds of a day lasting DelayReferenceDaySeconds",
+	// so a shorter game day automatically makes customers come sooner in real time
+	const float DelayHours = DelaySeconds * (24.0f / FMath::Max(DelayReferenceDaySeconds, 1.0f));
+
+	bFillerWaiting = true;
+	NextFillerAbsHour = GetNowAbsHour() + DelayHours;
+
+	UE_LOG(LogTemp, Log, TEXT("[Director] Next random customer in %.2f game hours (%.1f ref seconds) at abs hour %.2f (phase %d/%d, today %d/%d)"),
+		DelayHours, DelaySeconds, NextFillerAbsHour, FillerCountThisPhase, Phase.MaxRandomCustomersInPhase, FillerCountToday, MaxFillersPerDay);
+}
+
+void ACustomerDirector::UpdateFillerWait()
+{
+	if (!bFillerWaiting)
+	{
+		return;
+	}
+
+	// Check everything again, the situation may have changed while waiting
+	if (bGameOver || IsTutorialRunning() || bHasVisit || !OperationManagerRef || !OperationManagerRef->IsShopOpen() || OperationManagerRef->IsAfterHours())
+	{
+		return;
+	}
+
+	const float Now = GetNowAbsHour();
+	if (Now < NextFillerAbsHour)
+	{
+		return;
+	}
+
+	// "A random customer may come now"
+	bFillerWaiting = false;
+	bFillerDue = true;
+
+	// The wait already acted as the gap between customers,
+	// so remove the remaining minimum gap
+	NextVisitAbsHour = Now;
+
+	// The caller (HandleTimeChanged) runs TryStartNextVisit right after this.
+	// It is the only place that lets a customer in and it refuses when bHasVisit is true,
+	// so two customers can never be at the shop at the same time
 }
 
 void ACustomerDirector::TryStartFiller(float NowAbs)
 {
-	// Random fillers: open hours only, capped per day
+	// Random customers: open hours only, capped per day
 	if (OperationManagerRef->IsAfterHours() || !OperationManagerRef->CanReceiveCustomerOrders())
 	{
 		return;
 	}
-	if (FillerCountToday >= MaxFillersPerDay || NowAbs < NextFillerAbsHour)
+	if (IsDailyFillerCapReached())
 	{
 		return;
 	}
 
-	ScheduleNextFiller(NowAbs);
+	// This phase already had all its random customers
+	if (FillerCountThisPhase >= OperationManagerRef->GetCurrentPhaseConfig().MaxRandomCustomersInPhase)
+	{
+		// Drop any leftover permission, so that the next phase starts with a normal wait
+		// instead of letting a customer in the very second the phase changes
+		bFillerDue = false;
+		return;
+	}
+
+	// Not allowed until the wait is over
+	if (!bFillerDue)
+	{
+		return;
+	}
+
+	// Use it up: the next random customer needs a new wait
+	bFillerDue = false;
 
 	const FName DefId = OrderSubsystem->PickRandomOrderDef();
 	UE_LOG(LogTemp, Warning, TEXT("[Director] Filler picked def '%s'"), *DefId.ToString());
 	FCustomerOrderDef Def;
 	if (DefId.IsNone() || !OrderSubsystem->GetOrderDef(DefId, Def))
 	{
+		// Nothing could be picked (empty table or Deferred cap reached): try again later,
+		// otherwise nobody would ever call the next customer
+		ScheduleNextCustomerSoon();
 		return;
 	}
 
 	++FillerCountToday;
+	++FillerCountThisPhase;
 
 	if (Def.Type == EOrderType::Delivery)
 	{
 		DeliverByCrane(DefId);
+
+		// The crane brings nobody to the counter, so the next customer should still come soon
+		ScheduleNextCustomerSoon();
 		return;
 	}
 
@@ -421,10 +555,24 @@ void ACustomerDirector::DeliverByCrane(FName DefId)
 // =====================================================================
 void ACustomerDirector::BeginVisit(const FCustomerVisit& Visit)
 {
+	// A customer (e.g. a fixed one) may arrive while the random-customer wait is still running.
+	// Cancel it: when this customer leaves, NotifyCustomerLeft starts a fresh wait
+	bFillerWaiting = false;
+
 	CurrentVisit = Visit;
 	bHasVisit = true;
 	VisitState = EVisitState::Arriving;
 	DialogueRetryCount = 0;
+
+	{
+		// Debug: which def / image / first dialogue line this visit uses
+		FCustomerOrderDef DbgDef;
+		const bool bFound = Visit.Kind != ECustomerVisitKind::Merchant && OrderSubsystem && OrderSubsystem->GetOrderDef(Visit.DefId, DbgDef);
+		UE_LOG(LogTemp, Warning, TEXT("[Director] BeginVisit kind=%d def='%s' image='%s' startLine='%s'"),
+			static_cast<int32>(Visit.Kind), *Visit.DefId.ToString(),
+			(bFound && DbgDef.CustomerImage) ? *DbgDef.CustomerImage->GetName() : TEXT("NONE"),
+			bFound ? *DbgDef.StartLineId.ToString() : TEXT("-"));
+	}
 
 	// The merchant has no order def: spawn him with an empty def (Blueprint branches on Visit.Kind)
 	if (Visit.Kind == ECustomerVisitKind::Merchant)
@@ -537,6 +685,11 @@ void ACustomerDirector::HandleDialogueResolved(FName DefId, bool bAccepted, int3
 	// Player declined: the customer leaves on their own
 	if (!bAccepted)
 	{
+		if (OperationManagerRef)
+		{
+			OperationManagerRef->RecordCustomerRejected();
+		}
+
 		BeginLeaving(ECustomerLeaveReason::Declined);
 		return;
 	}
@@ -574,7 +727,15 @@ void ACustomerDirector::HandleOrderEnded(const FCustomerOrder& Order, EOrderEndR
 		}
 	}
 
-	if (!bHasVisit || CurrentVisit.OrderId != Order.OrderId || VisitState != EVisitState::WaitingForPill)
+	// The order ended while nobody is at the counter (e.g. a delivery order was handed in or expired):
+	// call the next customer. If someone IS at the counter, NotifyCustomerLeft does it after they leave
+	if (!bHasVisit)
+	{
+		ScheduleNextCustomerSoon();
+		return;
+	}
+
+	if (CurrentVisit.OrderId != Order.OrderId || VisitState != EVisitState::WaitingForPill)
 	{
 		return;
 	}
@@ -646,11 +807,9 @@ void ACustomerDirector::NotifyCustomerLeft()
 
 	NextVisitAbsHour = GetNowAbsHour() + MinGapBetweenCustomersHours;
 
-	// The next random customer comes a while after this one left, so the player is never rushed
-	if (!OperationManagerRef->IsAfterHours())
-	{
-		ScheduleNextFiller(GetNowAbsHour());
-	}
+	// The counter is empty now: the next random customer comes after the phase's Min/Max wait (in game time)
+	// (the function itself checks closing time and today's customer limit)
+	ScheduleNextCustomerSoon();
 
 	// Clock is frozen after closing time, use a real-time timer for the next one
 	if (OperationManagerRef->IsAfterHours())
@@ -873,10 +1032,17 @@ void ACustomerDirector::DebugPrintState()
 	const float Now = GetNowAbsHour();
 	UE_LOG(LogTemp, Warning, TEXT("[Director] STATE: gameOver=%d tutorialRunning=%d hasVisit=%d visitState=%d queue=%d"),
 		bGameOver ? 1 : 0, IsTutorialRunning() ? 1 : 0, bHasVisit ? 1 : 0, static_cast<int32>(VisitState), VisitQueue.Num());
-	UE_LOG(LogTemp, Warning, TEXT("[Director] STATE: now=%.2f nextVisit=%.2f nextFiller=%.2f fillersToday=%d/%d"),
-		Now, NextVisitAbsHour, NextFillerAbsHour, FillerCountToday, MaxFillersPerDay);
+	UE_LOG(LogTemp, Warning, TEXT("[Director] STATE: now=%.2f nextVisit=%.2f fillerDue=%d fillerWaiting=%d nextFillerAt=%.2f fillersToday=%d/%d fillersThisPhase=%d"),
+		Now, NextVisitAbsHour, bFillerDue ? 1 : 0, bFillerWaiting ? 1 : 0, NextFillerAbsHour, FillerCountToday, MaxFillersPerDay, FillerCountThisPhase);
+	if (VisitQueue.Num() > 0)
+	{
+		// A queued visit that is not due yet blocks random customers until it arrives
+		UE_LOG(LogTemp, Warning, TEXT("[Director] STATE: queue head kind=%d def='%s' arriveAt=%.2f"),
+			static_cast<int32>(VisitQueue[0].Kind), *VisitQueue[0].DefId.ToString(), VisitQueue[0].ArriveAbsHour);
+	}
 	if (OperationManagerRef)
 	{
+		UE_LOG(LogTemp, Warning, TEXT("[Director] STATE: phaseCap=%d"), OperationManagerRef->GetCurrentPhaseConfig().MaxRandomCustomersInPhase);
 		UE_LOG(LogTemp, Warning, TEXT("[Director] STATE: shopOpen=%d afterHours=%d canReceiveOrders=%d"),
 			OperationManagerRef->IsShopOpen() ? 1 : 0, OperationManagerRef->IsAfterHours() ? 1 : 0, OperationManagerRef->CanReceiveCustomerOrders() ? 1 : 0);
 	}

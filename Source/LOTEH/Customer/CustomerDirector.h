@@ -73,16 +73,21 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Customer|Pacing", meta = (ClampMin = "0.0"))
 	float MinGapBetweenCustomersHours = 0.3f;
 
-	// Random fillers: interval range, divided by the phase CustomerFrequencyMultiplier
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Customer|Pacing", meta = (ClampMin = "0.1"))
-	float FillerMinIntervalHours = 2.0f;
-
-	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Customer|Pacing", meta = (ClampMin = "0.1"))
-	float FillerMaxIntervalHours = 4.0f;
-
-	// Per-day cap, 0 = none (endless mode amount will be higher)
+	// Overall cap of random customers per day, 0 = no cap.
+	// Each phase (Morning / Noon / Afternoon) also has its own cap and its own wait time
+	// in OperationManager > Phase Configs.
+	// IMPORTANT: this cap is shared by all phases. If it is smaller than the sum of
+	// MaxRandomCustomersInPhase of the three phases, the last phase (Afternoon) gets no customers
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Customer|Pacing", meta = (ClampMin = "0"))
-	int32 MaxFillersPerDay = 2;
+	int32 MaxFillersPerDay = 3;
+
+	// The wait before the next random customer (NextCustomerMin/MaxDelaySeconds in Phase Configs)
+	// is written as "seconds of a day that lasts this many real seconds".
+	// It is converted into game hours: Hours = Seconds * 24 / this value.
+	// Example: Phase wait 10~30 and this = 600 -> 0.4~1.2 game hours, whatever RealSecondsPerGameDay is.
+	// Set it to the day length you had in mind when you typed the seconds (TimeManager default = 600)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Customer|Pacing", meta = (ClampMin = "1.0"))
+	float DelayReferenceDaySeconds = 600.0f;
 
 	// Real seconds before the next queued customer after closing time
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Customer|Pacing", meta = (ClampMin = "0.0"))
@@ -208,8 +213,20 @@ private:
 	void EnqueueVisit(const FCustomerVisit& Visit);
 	void TryStartNextVisit();
 	void TryStartFiller(float NowAbs);
-	void ScheduleNextFiller(float NowAbs);
 	void DeliverByCrane(FName DefId);
+
+	// Start the wait for the next random customer. The wait is random between the phase's
+	// Min/Max delay, converted to GAME hours (see DelayReferenceDaySeconds), so it follows the game clock.
+	// Safe to call many times: it does nothing if a wait is already running,
+	// someone is at the counter, or today's / this phase's customer limit is reached
+	void ScheduleNextCustomerSoon();
+
+	// Called on every clock tick: when the wait is over, a random customer may come
+	void UpdateFillerWait();
+
+	// Today's overall cap used up? (MaxFillersPerDay = 0 means no cap)
+	bool IsDailyFillerCapReached() const { return MaxFillersPerDay > 0 && FillerCountToday >= MaxFillersPerDay; }
+
 	float GetNowAbsHour() const;
 
 	// Visit flow
@@ -238,8 +255,18 @@ private:
 	EVisitState VisitState = EVisitState::None;
 
 	float NextVisitAbsHour = 0.0f; // Earliest time the next visit may start
-	float NextFillerAbsHour = 0.0f;
 	int32 FillerCountToday = 0;
+
+	// How many random customers already came in the current phase (reset when the phase changes)
+	int32 FillerCountThisPhase = 0;
+
+	// True when the wait is over and "a random customer may come now".
+	// TryStartFiller uses it up (sets it back to false) when it picks a customer
+	bool bFillerDue = false;
+
+	// True while waiting for NextFillerAbsHour (game time), replaces the old real-time timer
+	bool bFillerWaiting = false;
+	float NextFillerAbsHour = 0.0f;
 
 	bool IsTutorialRunning() const;
 	bool bRefusing = false;

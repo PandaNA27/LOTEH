@@ -436,6 +436,10 @@ void AOperationManager::HandleHourCapReached(float CappedHour)
 
 	bAfterHours = true;
 	UE_LOG(LogTemp, Log, TEXT("[OperationManager] Closing time reached at %.1f, waiting for the curtain"), CappedHour);
+
+	// Ring the bell so the player knows it is time to close the shop
+	PlayClosingTimeSFX();
+
 	OnShopClosingTime.Broadcast();
 
 	// The tutorial step "time fast-forwards" completes on this
@@ -500,6 +504,24 @@ void AOperationManager::PlayPhaseChangeSFX()
 	}
 
 	Audio->PlaySFX2D(PhaseChangeSFX);
+}
+
+void AOperationManager::PlayClosingTimeSFX()
+{
+	if (ClosingTimeSFX == ELotehSFX::None)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("[OperationManager] ClosingTimeSFX is None, no closing bell. Set it in the OperationManager defaults"));
+		return;
+	}
+
+	UAudioSubsystem* Audio = UAudioSubsystem::Get(this);
+	if (!Audio)
+	{
+		UE_LOG(LogTemp, Warning, TEXT("OperationManager: AudioSubsystem not found"));
+		return;
+	}
+
+	Audio->PlaySFX2D(ClosingTimeSFX);
 }
 
 void AOperationManager::ResetDayStats()

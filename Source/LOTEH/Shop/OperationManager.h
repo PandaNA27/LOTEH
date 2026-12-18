@@ -54,8 +54,25 @@ struct FShopPhaseConfig
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shop Phase")
 	ELotehBGM PhaseBGM = ELotehBGM::None;
 
+	// NO LONGER USED by the customer director (see the three values below). Safe to ignore
 	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shop Phase", meta = (ClampMin = "0.0"))
 	float CustomerFrequencyMultiplier = 1.0f;
+
+	// Random customers: after a customer leaves, the next one comes after a random wait
+	// between these two values. The values are "seconds of a reference day"
+	// (CustomerDirector > Delay Reference Day Seconds) and are converted to GAME time,
+	// so they scale with the length of the game day.
+	// A short wait = a busy phase, a long wait = a quiet phase
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shop Phase", meta = (ClampMin = "0.0"))
+	float NextCustomerMinDelaySeconds = 10.0f;
+
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shop Phase", meta = (ClampMin = "0.0"))
+	float NextCustomerMaxDelaySeconds = 30.0f;
+
+	// Max random customers that may come during this phase (0 = none in this phase).
+	// The daily cap (MaxFillersPerDay on the customer director) still applies on top of this
+	UPROPERTY(EditAnywhere, BlueprintReadOnly, Category = "Shop Phase", meta = (ClampMin = "0"))
+	int32 MaxRandomCustomersInPhase = 1;
 };
 
 // One kind of pill sold today
@@ -156,6 +173,10 @@ public:
 
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop Operation")
 	ELotehSFX PhaseChangeSFX = ELotehSFX::None;
+
+	// Bell played once when closing time is reached (clock stops, player should now close the shop)
+	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Shop Operation")
+	ELotehSFX ClosingTimeSFX = ELotehSFX::None;
 
 	// ---------- Tutorial stage ----------
 	// Tick on in the tutorial map (starts at day 0)，leave off in the real map (starts at day 1)
@@ -363,4 +384,5 @@ private:
 
 	void PlayCurrentPhaseBGM();
 	void PlayPhaseChangeSFX();
+	void PlayClosingTimeSFX();
 };

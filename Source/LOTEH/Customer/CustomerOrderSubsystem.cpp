@@ -387,6 +387,22 @@ void UCustomerOrderSubsystem::EndOrder(int32 OrderId, EOrderEndReason Reason, in
 		DayIncome += Payment;
 	}
 
+	// Record today's customer result for the Day Report
+	// GetOperationManager() can return null (e.g. the level is being unloaded), so always check it first
+	if (AOperationManager* OperationManager = GetOperationManager())
+	{
+		if (Reason == EOrderEndReason::Delivered)
+		{
+			// The pill matched the order -> served
+			OperationManager->RecordCustomerServed();
+		}
+		else
+		{
+			// Everything else counts as rejected: WrongPill, Abandoned, Expired
+			OperationManager->RecordCustomerRejected();
+		}
+	}
+
 	UE_LOG(LogTemp, Log, TEXT("[Order] Ended #%d reason=%s payment=%d"), OrderId, *UEnum::GetValueAsString(Reason), Payment);
 	OnOrderEnded.Broadcast(Ended, Reason, Payment);
 
@@ -430,6 +446,14 @@ void UCustomerOrderSubsystem::HandleTimeChanged(float NewHour)
 		// A customer waiting at the counter never leaves on their own
 		// The order lasts until the pill is delivered or the player refuses
 		if (Order.OrderId == HeldOrderId)
+		{
+			continue;
+		}
+
+		// A deferred customer who already came back to the shop (maybe still waiting in the queue)
+		// also never leaves on their own, otherwise the player fails an order for a customer
+		// they never even met. It ends when the pill is delivered or the player refuses
+		if (Order.Type == EOrderType::Deferred && Order.bCustomerReturned)
 		{
 			continue;
 		}
